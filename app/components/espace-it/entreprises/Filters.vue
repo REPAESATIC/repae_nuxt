@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import type { SecteurActivite } from '~/data/espace-it/entreprises-alumni'
-import { secteurConfig, villesEntreprises } from '~/data/espace-it/entreprises-alumni'
+import type { CompanySector } from '~/types/company'
+import { alumniCompanyCities } from '~/data/espace-it/entreprises-alumni'
+import { COMPANY_SECTORS, companySectorConfig } from '~/utils/company-labels'
 
 interface Filters {
   search: string
-  secteur: SecteurActivite | null
-  ville: string | null
+  sector: CompanySector | null
+  city: string | null
 }
 
 const props = defineProps<{
@@ -20,47 +21,47 @@ const emit = defineEmits<{
 
 // Local copies for v-model
 const localSearch = ref(props.filters.search)
-const localSecteur = ref(props.filters.secteur)
-const localVille = ref(props.filters.ville)
+const localSector = ref(props.filters.sector)
+const localCity = ref(props.filters.city)
 
 // Watch for external changes
 watch(() => props.filters, (newFilters) => {
   localSearch.value = newFilters.search
-  localSecteur.value = newFilters.secteur
-  localVille.value = newFilters.ville
+  localSector.value = newFilters.sector
+  localCity.value = newFilters.city
 }, { deep: true })
 
 // Emit changes
 const updateFilters = () => {
   emit('update:filters', {
     search: localSearch.value,
-    secteur: localSecteur.value,
-    ville: localVille.value
+    sector: localSector.value,
+    city: localCity.value
   })
 }
 
 // Watch local changes and emit
-watch([localSearch, localSecteur, localVille], () => {
+watch([localSearch, localSector, localCity], () => {
   updateFilters()
 })
 
 // Reset filters
 const resetFilters = () => {
   localSearch.value = ''
-  localSecteur.value = null
-  localVille.value = null
+  localSector.value = null
+  localCity.value = null
   emit('reset')
 }
 
 // Check if any filter is active
 const hasActiveFilters = computed(() => {
-  return localSearch.value || localSecteur.value || localVille.value
+  return localSearch.value || localSector.value || localCity.value
 })
 
-// Get secteur options
-const secteurOptions = Object.entries(secteurConfig).map(([key, value]) => ({
-  value: key as SecteurActivite,
-  label: value.label
+// Sector options
+const sectorOptions = COMPANY_SECTORS.map(value => ({
+  value,
+  label: companySectorConfig[value].label,
 }))
 </script>
 
@@ -88,12 +89,12 @@ const secteurOptions = Object.entries(secteurConfig).map(([key, value]) => ({
         <!-- Secteur filter -->
         <div class="w-full lg:w-48">
           <select
-            v-model="localSecteur"
+            v-model="localSector"
             class="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-repae-gray-600 bg-gray-50 dark:bg-repae-gray-700 text-repae-gray-900 dark:text-white focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent transition-colors cursor-pointer"
           >
             <option :value="null">Tous les secteurs</option>
             <option
-              v-for="option in secteurOptions"
+              v-for="option in sectorOptions"
               :key="option.value"
               :value="option.value"
             >
@@ -105,16 +106,16 @@ const secteurOptions = Object.entries(secteurConfig).map(([key, value]) => ({
         <!-- Ville filter -->
         <div class="w-full lg:w-40">
           <select
-            v-model="localVille"
+            v-model="localCity"
             class="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-repae-gray-600 bg-gray-50 dark:bg-repae-gray-700 text-repae-gray-900 dark:text-white focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent transition-colors cursor-pointer"
           >
             <option :value="null">Toutes les villes</option>
             <option
-              v-for="ville in villesEntreprises"
-              :key="ville"
-              :value="ville"
+              v-for="city in alumniCompanyCities"
+              :key="city"
+              :value="city"
             >
-              {{ ville }}
+              {{ city }}
             </option>
           </select>
         </div>
@@ -157,28 +158,28 @@ const secteurOptions = Object.entries(secteurConfig).map(([key, value]) => ({
         </span>
 
         <span
-          v-if="localSecteur"
+          v-if="localSector"
           class="inline-flex items-center gap-1.5 px-3 py-1 bg-repae-blue-100 dark:bg-repae-blue-500/20 text-repae-blue-700 dark:text-repae-blue-300 text-sm rounded-lg"
         >
-          <font-awesome-icon :icon="secteurConfig[localSecteur].icon" class="text-xs" />
-          {{ secteurConfig[localSecteur].label }}
+          <font-awesome-icon :icon="companySectorConfig[localSector].icon" class="text-xs" />
+          {{ companySectorConfig[localSector].label }}
           <button
             class="hover:text-repae-blue-900 dark:hover:text-white cursor-pointer"
-            @click="localSecteur = null"
+            @click="localSector = null"
           >
             <font-awesome-icon icon="fa-solid fa-times" class="text-xs" />
           </button>
         </span>
 
         <span
-          v-if="localVille"
+          v-if="localCity"
           class="inline-flex items-center gap-1.5 px-3 py-1 bg-repae-blue-100 dark:bg-repae-blue-500/20 text-repae-blue-700 dark:text-repae-blue-300 text-sm rounded-lg"
         >
           <font-awesome-icon icon="fa-solid fa-map-marker-alt" class="text-xs" />
-          {{ localVille }}
+          {{ localCity }}
           <button
             class="hover:text-repae-blue-900 dark:hover:text-white cursor-pointer"
-            @click="localVille = null"
+            @click="localCity = null"
           >
             <font-awesome-icon icon="fa-solid fa-times" class="text-xs" />
           </button>

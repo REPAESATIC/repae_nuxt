@@ -1,11 +1,43 @@
 // Composable pour les appels API vers identity-service (alumni, promotions, departements, pays)
 
+// ─── Enums & pagination partagés (miroir de identity-service/prisma/schema.prisma) ───
+
+/** Enum backend `ContractType` (WorkExperience.contractType). */
+export type ContractType = 'CDI' | 'CDD' | 'INTERNSHIP' | 'FREELANCE' | 'PART_TIME' | 'ALTERNATION' | 'VOLUNTEER'
+
+/** Enum backend `SkillLevel` (AlumniSkill.level). */
+export type SkillLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | 'EXPERT'
+
+/** Enum backend `UserRole`. Pas de rôle entreprise côté backend à ce jour. */
+export type UserRole = 'ADMIN' | 'ALUMNI' | 'STUDENT'
+
+/** Enum backend `UserStatus`. Seul ACTIVE peut se connecter (`UserStatus.canLogin()`). */
+export type UserStatus = 'PENDING' | 'ACTIVE' | 'BANNED'
+
+/** Forme de pagination renvoyée par toutes les routes de liste des deux services. */
+export interface Paginated<T> {
+  data: T[]
+  total: number
+  page: number
+  limit: number
+}
+
 // ─── Alumni ────────────────────────────────────────────────────────────────────
 
+/** Compétence telle qu'incluse dans `AlumniDto.skills` (id = skillId). */
 export interface AlumniSkillItem {
   id: string
   name: string
-  level: 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | 'EXPERT'
+  level: SkillLevel
+}
+
+/** Réponse de `POST /alumnis/:id/skills` et `PUT /alumnis/:id/skills/:skillId` (AlumniSkillDto). */
+export interface AlumniSkillLinkItem {
+  alumniId: string
+  skillId: string
+  level: SkillLevel
+  createdAt: string
+  updatedAt: string
 }
 
 export interface AlumniItem {
@@ -39,12 +71,7 @@ export interface AlumniItem {
   updatedAt: string
 }
 
-export interface PaginatedAlumnis {
-  data: AlumniItem[]
-  total: number
-  page: number
-  limit: number
-}
+export type PaginatedAlumnis = Paginated<AlumniItem>
 
 /** Préfixe UUID réservé aux comptes seed/système (admin, comptes de test). Un alumni réel a un UUID aléatoire. */
 export const SYSTEM_UUID_PREFIX = '00000000-0000-0000-0000-'
@@ -64,12 +91,7 @@ export interface PromotionItem {
   updatedAt: string
 }
 
-export interface PaginatedPromotions {
-  data: PromotionItem[]
-  total: number
-  page: number
-  limit: number
-}
+export type PaginatedPromotions = Paginated<PromotionItem>
 
 // ─── Departements ──────────────────────────────────────────────────────────────
 
@@ -82,12 +104,7 @@ export interface DepartmentItem {
   updatedAt: string
 }
 
-export interface PaginatedDepartments {
-  data: DepartmentItem[]
-  total: number
-  page: number
-  limit: number
-}
+export type PaginatedDepartments = Paginated<DepartmentItem>
 
 // ─── Pays ──────────────────────────────────────────────────────────────────────
 
@@ -100,31 +117,21 @@ export interface CountryItem {
   updatedAt: string
 }
 
-export interface PaginatedCountries {
-  data: CountryItem[]
-  total: number
-  page: number
-  limit: number
-}
+export type PaginatedCountries = Paginated<CountryItem>
 
 // ─── Users (Admin) ───────────────────────────────────────────────────────────
 
 export interface UserItem {
   id: string
   email: string
-  role: 'ADMIN' | 'ALUMNI' | 'STUDENT'
-  status: 'PENDING' | 'ACTIVE' | 'BANNED'
+  role: UserRole
+  status: UserStatus
   lastLogin?: string | null
   createdAt: string
   updatedAt: string
 }
 
-export interface PaginatedUsers {
-  data: UserItem[]
-  total: number
-  page: number
-  limit: number
-}
+export type PaginatedUsers = Paginated<UserItem>
 
 // ─── Auth / Registration ─────────────────────────────────────────────────────
 
@@ -154,7 +161,7 @@ export interface WorkExperienceItem {
   startDate: string
   endDate?: string
   description?: string
-  contractType: 'CDI' | 'CDD' | 'INTERNSHIP' | 'FREELANCE' | 'PART_TIME' | 'ALTERNATION' | 'VOLUNTEER'
+  contractType: ContractType
   alumniId: string
   createdAt: string
   updatedAt: string
@@ -194,7 +201,7 @@ export interface ProjectItem {
   projectUrl?: string
   imageUrl?: string
   alumniId: string
-  skillGroups?: { id: string; name: string }[]
+  skillGroups?: { id: string; name: string; createdAt?: string; updatedAt?: string }[]
   skills?: ProjectSkillItem[]
   createdAt?: string
   updatedAt?: string
@@ -208,9 +215,10 @@ export interface CreateWorkExperiencePayload {
   position: string
   startDate: string
   location?: string
-  endDate?: string
+  /** `null` en modification efface la date de fin (le backend ignore `undefined`). */
+  endDate?: string | null
   description?: string
-  contractType?: 'CDI' | 'CDD' | 'INTERNSHIP' | 'FREELANCE' | 'PART_TIME' | 'ALTERNATION' | 'VOLUNTEER'
+  contractType?: ContractType
 }
 
 export interface CreateEducationPayload {
@@ -221,7 +229,8 @@ export interface CreateEducationPayload {
   startDate: string
   schoolAddress?: string
   grade?: string
-  endDate?: string
+  /** `null` en modification efface la date de fin (le backend ignore `undefined`). */
+  endDate?: string | null
   description?: string
 }
 
@@ -234,12 +243,16 @@ export interface CreateProjectPayload {
   projectUrl?: string
   imageUrl?: string
   skillIds?: string[]
+  skillGroupIds?: string[]
 }
 
+/** Élément de `GET /skills` (SkillDto) : `groups` = noms des SkillGroup. */
 export interface SkillCatalogItem {
   id: string
   name: string
-  group?: { id: string; name: string }
+  groups?: string[]
+  createdAt?: string
+  updatedAt?: string
 }
 
 // ─── User Preferences ───────────────────────────────────────────────────────
@@ -519,10 +532,10 @@ export function useIdentityApi() {
     if (params?.search) query.set('search', params.search)
     query.set('limit', String(params?.limit ?? 200))
     const qs = query.toString()
-    const result = await $fetch<{ data: SkillCatalogItem[] }>(`${baseUrl}/skills${qs ? `?${qs}` : ''}`, {
+    const result = await $fetch<Paginated<SkillCatalogItem>>(`${baseUrl}/skills${qs ? `?${qs}` : ''}`, {
       headers: getAnyAuthHeaders(),
     })
-    return result.data || result as any
+    return result.data
   }
 
   /**
@@ -541,16 +554,16 @@ export function useIdentityApi() {
 
   // ─── Alumni Skills CRUD ──────────────────────────────────────────────────────
 
-  const addAlumniSkill = async (alumniId: string, skillId: string, level: string): Promise<AlumniSkillItem> => {
-    return await $fetch<AlumniSkillItem>(`${baseUrl}/alumnis/${alumniId}/skills`, {
+  const addAlumniSkill = async (alumniId: string, skillId: string, level: SkillLevel): Promise<AlumniSkillLinkItem> => {
+    return await $fetch<AlumniSkillLinkItem>(`${baseUrl}/alumnis/${alumniId}/skills`, {
       method: 'POST',
       body: { skillId, level },
       headers: getItAuthHeaders(),
     })
   }
 
-  const updateAlumniSkill = async (alumniId: string, skillId: string, level: string): Promise<AlumniSkillItem> => {
-    return await $fetch<AlumniSkillItem>(`${baseUrl}/alumnis/${alumniId}/skills/${skillId}`, {
+  const updateAlumniSkill = async (alumniId: string, skillId: string, level: SkillLevel): Promise<AlumniSkillLinkItem> => {
+    return await $fetch<AlumniSkillLinkItem>(`${baseUrl}/alumnis/${alumniId}/skills/${skillId}`, {
       method: 'PUT',
       body: { level },
       headers: getItAuthHeaders(),
@@ -758,7 +771,7 @@ export function useIdentityApi() {
   const registerUser = async (payload: {
     email: string
     password: string
-    role?: 'ADMIN' | 'ALUMNI' | 'STUDENT'
+    role?: UserRole
   }): Promise<UserItem> => {
     return await $fetch<UserItem>(`${baseUrl}/users/register`, {
       method: 'POST',
@@ -768,8 +781,8 @@ export function useIdentityApi() {
 
   const updateUser = async (id: string, payload: {
     email?: string
-    role?: 'ADMIN' | 'ALUMNI' | 'STUDENT'
-    status?: 'PENDING' | 'ACTIVE' | 'BANNED'
+    role?: UserRole
+    status?: UserStatus
   }): Promise<UserItem> => {
     return await $fetch<UserItem>(`${baseUrl}/users/${id}`, {
       method: 'PUT',

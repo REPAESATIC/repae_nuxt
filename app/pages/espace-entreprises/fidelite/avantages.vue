@@ -1,7 +1,12 @@
 <script setup lang="ts">
-import type { Avantage } from '~/data/espace-entreprises/avantages-fidelite'
-import { avantagesUtilisesMock, getAvantageById } from '~/data/espace-entreprises/avantages-fidelite'
-import { entrepriseFideliteMock, badgesConfig } from '~/data/espace-entreprises/fidelite'
+import type { LoyaltyRedemption, LoyaltyReward } from '~/types/loyalty'
+import {
+  computeRedemptionExpiry,
+  getRewardById,
+  loyaltyRedemptionsMock,
+} from '~/data/espace-entreprises/avantages-fidelite'
+import { currentLoyaltyAccount, getLoyaltyTier } from '~/data/espace-entreprises/fidelite'
+import { loyaltyTierConfig, redemptionStatusConfig } from '~/utils/loyalty-labels'
 
 definePageMeta({
   layout: 'espace-entreprises',
@@ -9,37 +14,46 @@ definePageMeta({
 })
 
 useHead({
-  title: 'Avantages Fidelite - Espace Entreprises | REPAE'
+  title: 'Avantages Fidélité - Espace Entreprises | REPAE'
 })
 
 // Mock data
-const fideliteData = ref({ ...entrepriseFideliteMock })
-const avantagesUtilises = ref([...avantagesUtilisesMock])
+const account = ref({ ...currentLoyaltyAccount })
+const redemptions = ref<LoyaltyRedemption[]>([...loyaltyRedemptionsMock])
+
+// Palier déduit du solde de points
+const tier = computed(() => getLoyaltyTier(account.value.pointsBalance))
+const tierDisplay = computed(() => loyaltyTierConfig[tier.value])
+const activeRedemptions = computed(() => redemptions.value.filter(r => r.status === 'ACTIVE'))
 
 // Modal state
 const isModalOpen = ref(false)
-const selectedAvantage = ref<Avantage | null>(null)
+const selectedReward = ref<LoyaltyReward | null>(null)
 const showSuccessMessage = ref(false)
 
-const handleRedeem = (avantage: Avantage) => {
-  selectedAvantage.value = avantage
+const handleRedeem = (reward: LoyaltyReward) => {
+  selectedReward.value = reward
   isModalOpen.value = true
 }
 
-const handleConfirmRedeem = (avantage: Avantage) => {
+const handleConfirmRedeem = (reward: LoyaltyReward) => {
   // Deduct points
-  fideliteData.value.points_actuels -= avantage.cout_points
-  fideliteData.value.total_points_depenses += avantage.cout_points
+  account.value.pointsBalance -= reward.pointsCost
+  account.value.totalPointsSpent += reward.pointsCost
 
-  // Add to history
-  avantagesUtilises.value.unshift({
-    id: `u${Date.now()}`,
-    avantage_id: avantage.id,
-    date_utilisation: new Date().toISOString().split('T')[0],
-    date_expiration: avantage.duree
-      ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
-      : undefined,
-    statut: 'actif'
+  // Add to history — expiration calculée à partir de la durée de l'avantage
+  const redeemedAt = new Date()
+  const now = redeemedAt.toISOString()
+  redemptions.value.unshift({
+    id: crypto.randomUUID(),
+    loyaltyAccountId: account.value.id,
+    rewardId: reward.id,
+    pointsSpent: reward.pointsCost,
+    redeemedAt: now,
+    expiresAt: computeRedemptionExpiry(reward, redeemedAt),
+    status: 'ACTIVE',
+    createdAt: now,
+    updatedAt: now,
   })
 
   // Close modal and show success
@@ -58,19 +72,6 @@ const formatDate = (dateStr: string) => {
     year: 'numeric'
   })
 }
-
-const getStatutConfig = (statut: string) => {
-  switch (statut) {
-    case 'actif':
-      return { label: 'Actif', color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400' }
-    case 'expire':
-      return { label: 'Expire', color: 'bg-gray-100 text-gray-600 dark:bg-gray-500/20 dark:text-gray-400' }
-    case 'utilise':
-      return { label: 'Utilise', color: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400' }
-    default:
-      return { label: statut, color: 'bg-gray-100 text-gray-600' }
-  }
-}
 </script>
 
 <template>
@@ -82,7 +83,7 @@ const getStatutConfig = (statut: string) => {
         class="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-emerald-500 text-white px-6 py-3 rounded-xl shadow-lg flex items-center gap-3 animate__animated animate__fadeInDown"
       >
         <font-awesome-icon icon="fa-solid fa-check-circle" class="text-xl" />
-        <span class="font-medium">Avantage active avec succes !</span>
+        <span class="font-medium">Avantage activé avec succès !</span>
       </div>
     </Transition>
 
@@ -93,7 +94,7 @@ const getStatutConfig = (statut: string) => {
         class="inline-flex items-center gap-2 text-repae-gray-500 dark:text-repae-gray-400 hover:text-emerald-600 dark:hover:text-emerald-400 mb-4 transition-colors"
       >
         <font-awesome-icon icon="fa-solid fa-arrow-left" />
-        Retour au programme fidelite
+        Retour au programme fidélité
       </NuxtLink>
 
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -102,7 +103,7 @@ const getStatutConfig = (statut: string) => {
             Catalogue des avantages
           </h1>
           <p class="text-repae-gray-500 dark:text-repae-gray-400 mt-2">
-            Utilisez vos points pour debloquer des avantages exclusifs
+            Utilisez vos points pour débloquer des avantages exclusifs
           </p>
         </div>
 
@@ -113,7 +114,7 @@ const getStatutConfig = (statut: string) => {
           </div>
           <div>
             <p class="text-sm text-white/80">Vos points</p>
-            <p class="text-2xl font-bold">{{ fideliteData.points_actuels.toLocaleString() }}</p>
+            <p class="text-2xl font-bold">{{ account.pointsBalance.toLocaleString() }}</p>
           </div>
         </div>
       </div>
@@ -124,8 +125,8 @@ const getStatutConfig = (statut: string) => {
       <!-- Catalogue - Left column -->
       <div class="lg:col-span-2">
         <EspaceEntreprisesFideliteAvantagesCatalogue
-          :badge-actuel="fideliteData.badge_actuel"
-          :points-actuels="fideliteData.points_actuels"
+          :tier="tier"
+          :points-balance="account.pointsBalance"
           @redeem="handleRedeem"
         />
       </div>
@@ -139,23 +140,23 @@ const getStatutConfig = (statut: string) => {
             Mes avantages actifs
           </h2>
 
-          <div v-if="avantagesUtilises.filter(a => a.statut === 'actif').length > 0" class="space-y-3">
+          <div v-if="activeRedemptions.length > 0" class="space-y-3">
             <div
-              v-for="utilisation in avantagesUtilises.filter(a => a.statut === 'actif')"
-              :key="utilisation.id"
+              v-for="redemption in activeRedemptions"
+              :key="redemption.id"
               class="p-3 bg-emerald-50 dark:bg-emerald-500/10 rounded-lg border border-emerald-200 dark:border-emerald-500/30"
             >
               <div class="flex items-start justify-between gap-2">
                 <div>
                   <p class="font-medium text-repae-gray-900 dark:text-white text-sm">
-                    {{ getAvantageById(utilisation.avantage_id)?.titre }}
+                    {{ getRewardById(redemption.rewardId)?.title }}
                   </p>
-                  <p v-if="utilisation.date_expiration" class="text-xs text-emerald-600 dark:text-emerald-400 mt-1">
-                    Expire le {{ formatDate(utilisation.date_expiration) }}
+                  <p v-if="redemption.expiresAt" class="text-xs text-emerald-600 dark:text-emerald-400 mt-1">
+                    Expire le {{ formatDate(redemption.expiresAt) }}
                   </p>
                 </div>
                 <span class="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 rounded text-xs font-medium">
-                  Actif
+                  {{ redemptionStatusConfig.ACTIVE.label }}
                 </span>
               </div>
             </div>
@@ -173,30 +174,30 @@ const getStatutConfig = (statut: string) => {
         <div class="bg-white dark:bg-repae-gray-800 rounded-xl border border-gray-200 dark:border-repae-gray-700 p-6">
           <h2 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white mb-4 flex items-center gap-2">
             <font-awesome-icon icon="fa-solid fa-clock" class="text-emerald-500" />
-            Historique recent
+            Historique récent
           </h2>
 
-          <div v-if="avantagesUtilises.length > 0" class="space-y-3">
+          <div v-if="redemptions.length > 0" class="space-y-3">
             <div
-              v-for="utilisation in avantagesUtilises.slice(0, 5)"
-              :key="utilisation.id"
+              v-for="redemption in redemptions.slice(0, 5)"
+              :key="redemption.id"
               class="flex items-center justify-between gap-2 py-2 border-b border-gray-100 dark:border-repae-gray-700 last:border-0"
             >
               <div class="min-w-0">
                 <p class="font-medium text-repae-gray-900 dark:text-white text-sm truncate">
-                  {{ getAvantageById(utilisation.avantage_id)?.titre }}
+                  {{ getRewardById(redemption.rewardId)?.title }}
                 </p>
                 <p class="text-xs text-repae-gray-400">
-                  {{ formatDate(utilisation.date_utilisation) }}
+                  {{ formatDate(redemption.redeemedAt) }}
                 </p>
               </div>
               <span
                 :class="[
                   'px-2 py-0.5 rounded text-xs font-medium flex-shrink-0',
-                  getStatutConfig(utilisation.statut).color
+                  redemptionStatusConfig[redemption.status].color
                 ]"
               >
-                {{ getStatutConfig(utilisation.statut).label }}
+                {{ redemptionStatusConfig[redemption.status].label }}
               </span>
             </div>
           </div>
@@ -214,23 +215,23 @@ const getStatutConfig = (statut: string) => {
             <div
               :class="[
                 'w-12 h-12 rounded-full flex items-center justify-center',
-                badgesConfig[fideliteData.badge_actuel].bgColor
+                tierDisplay.bgColor
               ]"
             >
               <font-awesome-icon
-                :icon="badgesConfig[fideliteData.badge_actuel].icon"
-                :class="['text-xl', badgesConfig[fideliteData.badge_actuel].textColor]"
+                :icon="tierDisplay.icon"
+                :class="['text-xl', tierDisplay.textColor]"
               />
             </div>
             <div>
               <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400">Votre badge</p>
               <p class="font-semibold text-repae-gray-900 dark:text-white">
-                {{ badgesConfig[fideliteData.badge_actuel].nom }}
+                {{ tierDisplay.label }}
               </p>
             </div>
           </div>
           <p class="text-xs text-repae-gray-600 dark:text-repae-gray-400">
-            Certains avantages necessitent un badge superieur pour etre debloques. Gagnez des points pour progresser !
+            Certains avantages nécessitent un badge supérieur pour être débloqués. Gagnez des points pour progresser !
           </p>
         </div>
       </div>
@@ -238,8 +239,8 @@ const getStatutConfig = (statut: string) => {
 
     <!-- Redeem Modal -->
     <EspaceEntreprisesFideliteRedeemModal
-      :avantage="selectedAvantage"
-      :points-actuels="fideliteData.points_actuels"
+      :reward="selectedReward"
+      :points-balance="account.pointsBalance"
       :is-open="isModalOpen"
       @close="isModalOpen = false"
       @confirm="handleConfirmRedeem"

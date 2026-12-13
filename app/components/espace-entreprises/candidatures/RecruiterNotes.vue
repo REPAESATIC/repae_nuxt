@@ -97,7 +97,7 @@ const formatDate = (dateStr: string) => {
       </div>
 
       <p v-if="lastUpdated" class="text-xs text-repae-gray-400 mt-2">
-        Derniere modification : {{ formatDate(lastUpdated) }}
+        Dernière modification : {{ formatDate(lastUpdated) }}
       </p>
     </div>
 

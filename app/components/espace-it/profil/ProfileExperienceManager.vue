@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import type { Experience } from '@/data/espace-it/experiences'
-import type { CreateWorkExperiencePayload } from '@/composables/useIdentityApi'
+import type { ContractType, CreateWorkExperiencePayload, WorkExperienceItem } from '@/composables/useIdentityApi'
+import { BACKEND_CONTRACT_TYPES, contractTypeConfig } from '~/utils/labels'
+import { formatMonthYear, isoToMonthInput, monthInputToIso } from '~/utils/profile'
 
 const props = defineProps<{
-  experiences: Experience[]
+  experiences: WorkExperienceItem[]
   alumniId: string
 }>()
 
@@ -12,7 +13,6 @@ const emit = defineEmits<{
 }>()
 
 const { createWorkExperience, updateWorkExperience, deleteWorkExperience } = useIdentityApi()
-const { contratFrToApi, monthToIsoDate } = useProfileAdapter()
 const toast = useToast()
 
 const showForm = ref(false)
@@ -20,33 +20,26 @@ const editingId = ref<string | null>(null)
 const isSaving = ref(false)
 const deletingId = ref<string | null>(null)
 
-const contratOptions = [
-  { value: 'CDI', label: 'CDI' },
-  { value: 'CDD', label: 'CDD' },
-  { value: 'Stage', label: 'Stage' },
-  { value: 'Freelance', label: 'Freelance' },
-  { value: 'Consultant', label: 'Consultant' },
-]
-
+// Champs nommés comme `CreateWorkExperiencePayload` ; les dates sont au format `<input type="month">`
 const form = reactive({
-  poste: '',
-  entreprise: '',
-  lieu: '',
-  type_contrat: 'CDI',
-  date_debut: '',
-  date_fin: '',
-  en_cours: false,
+  position: '',
+  companyName: '',
+  location: '',
+  contractType: 'CDI' as ContractType,
+  startMonth: '',
+  endMonth: '',
+  isOngoing: false,
   description: '',
 })
 
 const resetForm = () => {
-  form.poste = ''
-  form.entreprise = ''
-  form.lieu = ''
-  form.type_contrat = 'CDI'
-  form.date_debut = ''
-  form.date_fin = ''
-  form.en_cours = false
+  form.position = ''
+  form.companyName = ''
+  form.location = ''
+  form.contractType = 'CDI'
+  form.startMonth = ''
+  form.endMonth = ''
+  form.isOngoing = false
   form.description = ''
   editingId.value = null
   showForm.value = false
@@ -57,21 +50,21 @@ const openAdd = () => {
   showForm.value = true
 }
 
-const openEdit = (exp: Experience) => {
-  form.poste = exp.poste
-  form.entreprise = exp.entreprise
-  form.lieu = exp.lieu
-  form.type_contrat = exp.type_contrat
-  form.date_debut = exp.date_debut
-  form.date_fin = exp.date_fin || ''
-  form.en_cours = exp.en_cours || false
-  form.description = exp.description
+const openEdit = (exp: WorkExperienceItem) => {
+  form.position = exp.position
+  form.companyName = exp.companyName
+  form.location = exp.location || ''
+  form.contractType = exp.contractType
+  form.startMonth = isoToMonthInput(exp.startDate)
+  form.endMonth = isoToMonthInput(exp.endDate)
+  form.isOngoing = !exp.endDate
+  form.description = exp.description || ''
   editingId.value = exp.id
   showForm.value = true
 }
 
 const isFormValid = computed(() => {
-  return form.poste.trim() && form.entreprise.trim() && form.date_debut
+  return form.position.trim() && form.companyName.trim() && form.startMonth
 })
 
 const handleSubmit = async () => {
@@ -79,21 +72,23 @@ const handleSubmit = async () => {
   isSaving.value = true
 
   try {
-    const payload = {
-      companyName: form.entreprise.trim(),
-      position: form.poste.trim(),
-      location: form.lieu.trim() || undefined,
-      contractType: contratFrToApi[form.type_contrat] || 'CDI',
-      startDate: monthToIsoDate(form.date_debut),
-      endDate: form.en_cours ? undefined : (form.date_fin ? monthToIsoDate(form.date_fin) : undefined),
+    const payload: Omit<CreateWorkExperiencePayload, 'alumniId'> = {
+      companyName: form.companyName.trim(),
+      position: form.position.trim(),
+      location: form.location.trim() || undefined,
+      contractType: form.contractType,
+      startDate: monthInputToIso(form.startMonth) ?? '',
+      endDate: form.isOngoing ? undefined : monthInputToIso(form.endMonth),
       description: form.description.trim() || undefined,
     }
 
     if (editingId.value) {
-      await updateWorkExperience(editingId.value, payload)
+      // En modification, `null` est nécessaire pour effacer une date de fin existante
+      // (« en cours » coché) : le backend ignore un champ absent.
+      await updateWorkExperience(editingId.value, { ...payload, endDate: payload.endDate ?? null })
       toast.success('Expérience mise à jour')
     } else {
-      await createWorkExperience({ alumniId: props.alumniId, ...payload } as CreateWorkExperiencePayload)
+      await createWorkExperience({ alumniId: props.alumniId, ...payload })
       toast.success('Expérience ajoutée')
     }
 
@@ -136,10 +131,10 @@ const handleDelete = async (id: string) => {
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2">
           <h4 class="font-semibold font-brand text-repae-gray-900 dark:text-white text-sm">
-            {{ exp.poste }}
+            {{ exp.position }}
           </h4>
           <span
-            v-if="exp.en_cours"
+            v-if="!exp.endDate"
             class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400"
           >
             <span class="w-1 h-1 rounded-full bg-green-500 animate-pulse" />
@@ -147,10 +142,10 @@ const handleDelete = async (id: string) => {
           </span>
         </div>
         <p class="text-sm text-repae-gray-600 dark:text-repae-gray-400">
-          {{ exp.entreprise }} · {{ exp.type_contrat }}
+          {{ exp.companyName }} · {{ contractTypeConfig[exp.contractType].label }}
         </p>
         <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400 mt-1">
-          {{ exp.date_debut }} — {{ exp.en_cours ? 'Présent' : exp.date_fin }}
+          {{ formatMonthYear(exp.startDate) }} — {{ exp.endDate ? formatMonthYear(exp.endDate) : 'Présent' }}
         </p>
       </div>
       <div class="flex items-center gap-1 flex-shrink-0">
@@ -210,7 +205,7 @@ const handleDelete = async (id: string) => {
               Poste *
             </label>
             <input
-              v-model="form.poste"
+              v-model="form.position"
               type="text"
               placeholder="Ex: Développeur Full Stack"
               class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent outline-none"
@@ -223,7 +218,7 @@ const handleDelete = async (id: string) => {
               Entreprise *
             </label>
             <input
-              v-model="form.entreprise"
+              v-model="form.companyName"
               type="text"
               placeholder="Ex: Orange CI"
               class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent outline-none"
@@ -236,7 +231,7 @@ const handleDelete = async (id: string) => {
               Lieu
             </label>
             <input
-              v-model="form.lieu"
+              v-model="form.location"
               type="text"
               placeholder="Ex: Abidjan, Côte d'Ivoire"
               class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent outline-none"
@@ -249,15 +244,15 @@ const handleDelete = async (id: string) => {
               Type de contrat
             </label>
             <select
-              v-model="form.type_contrat"
+              v-model="form.contractType"
               class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent outline-none cursor-pointer"
             >
               <option
-                v-for="opt in contratOptions"
-                :key="opt.value"
-                :value="opt.value"
+                v-for="type in BACKEND_CONTRACT_TYPES"
+                :key="type"
+                :value="type"
               >
-                {{ opt.label }}
+                {{ contractTypeConfig[type].label }}
               </option>
             </select>
           </div>
@@ -268,7 +263,7 @@ const handleDelete = async (id: string) => {
               Date de début *
             </label>
             <input
-              v-model="form.date_debut"
+              v-model="form.startMonth"
               type="month"
               class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent outline-none"
             />
@@ -280,10 +275,10 @@ const handleDelete = async (id: string) => {
               Date de fin
             </label>
             <input
-              v-model="form.date_fin"
+              v-model="form.endMonth"
               type="month"
-              :disabled="form.en_cours"
-              :class="{ 'opacity-50': form.en_cours }"
+              :disabled="form.isOngoing"
+              :class="{ 'opacity-50': form.isOngoing }"
               class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent outline-none"
             />
           </div>
@@ -292,7 +287,7 @@ const handleDelete = async (id: string) => {
           <div class="sm:col-span-2">
             <label class="flex items-center gap-2 cursor-pointer">
               <input
-                v-model="form.en_cours"
+                v-model="form.isOngoing"
                 type="checkbox"
                 class="w-4 h-4 rounded border-gray-300 text-repae-blue-500 focus:ring-repae-blue-500"
               />

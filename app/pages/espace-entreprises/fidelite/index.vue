@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { entrepriseFideliteMock, badgesConfig } from '~/data/espace-entreprises/fidelite'
+import { currentCompany } from '~/data/espace-entreprises/current-entreprise'
+import { currentLoyaltyAccount, getLoyaltyTier, loyaltyTransactionsMock } from '~/data/espace-entreprises/fidelite'
 
 definePageMeta({
   layout: 'espace-entreprises',
@@ -7,21 +8,21 @@ definePageMeta({
 })
 
 useHead({
-  title: 'Programme Fidelite - Espace Entreprises | REPAE'
+  title: 'Programme Fidélité - Espace Entreprises | REPAE'
 })
 
 // Mock data - in real app, this would come from API
-const entrepriseNom = 'TechCorp Afrique'
-const fideliteData = entrepriseFideliteMock
+const account = currentLoyaltyAccount
+const tier = getLoyaltyTier(account.pointsBalance)
 </script>
 
 <template>
   <div class="max-w-6xl mx-auto">
     <!-- Header -->
     <EspaceEntreprisesFideliteFideliteHeader
-      :badge="fideliteData.badge_actuel"
-      :points="fideliteData.points_actuels"
-      :entreprise-nom="entrepriseNom"
+      :tier="tier"
+      :points="account.pointsBalance"
+      :company-name="currentCompany.name"
     />
 
     <!-- Main content -->
@@ -30,14 +31,14 @@ const fideliteData = entrepriseFideliteMock
       <div class="lg:col-span-2 space-y-6">
         <!-- Points Balance -->
         <EspaceEntreprisesFidelitePointsBalance
-          :points-actuels="fideliteData.points_actuels"
-          :total-gagnes="fideliteData.total_points_gagnes"
-          :total-depenses="fideliteData.total_points_depenses"
+          :points-balance="account.pointsBalance"
+          :total-earned="account.totalPointsEarned"
+          :total-spent="account.totalPointsSpent"
         />
 
         <!-- Points History -->
         <EspaceEntreprisesFidelitePointsHistory
-          :historique="fideliteData.historique"
+          :transactions="loyaltyTransactionsMock"
         />
       </div>
 
@@ -45,8 +46,7 @@ const fideliteData = entrepriseFideliteMock
       <div class="space-y-6">
         <!-- Badge Progress -->
         <EspaceEntreprisesFideliteBadgeProgress
-          :current-badge="fideliteData.badge_actuel"
-          :points="fideliteData.points_actuels"
+          :points="account.pointsBalance"
         />
 
         <!-- Quick actions -->
@@ -118,7 +118,7 @@ const fideliteData = entrepriseFideliteMock
                 Comment fonctionne le programme ?
               </h3>
               <p class="text-xs text-repae-gray-600 dark:text-repae-gray-400 leading-relaxed">
-                Gagnez des points en utilisant la plateforme REPAE : publication d'offres, consultation de profils, participation aux evenements. Atteignez des niveaux superieurs pour debloquer des avantages exclusifs !
+                Gagnez des points en utilisant la plateforme REPAE : publication d'offres, consultation de profils, participation aux événements. Atteignez des niveaux supérieurs pour débloquer des avantages exclusifs !
               </p>
             </div>
           </div>

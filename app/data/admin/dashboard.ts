@@ -1,4 +1,6 @@
-// Types et donnees statiques pour le tableau de bord admin
+// Types et données statiques pour le tableau de bord admin
+
+import type { UserRole } from '~/composables/useIdentityApi'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -14,7 +16,8 @@ export interface AdminDashboardStat {
 
 export interface AdminActivityItem {
   id: string
-  type: 'inscription' | 'actualite' | 'evenement' | 'verification' | 'entreprise'
+  /** Seuls types réellement produits par `pages/admin/index.vue` (users, news, events). */
+  type: 'inscription' | 'actualite' | 'evenement'
   title: string
   description: string
   date: string
@@ -30,6 +33,15 @@ export interface AdminQuickAction {
   icon: string
   href: string
   color: string
+}
+
+// ─── Libellés ─────────────────────────────────────────────────────────────────
+
+/** Libellé français d'un rôle (`UserRole` d'identity-service) pour le fil d'activité. */
+export const adminUserRoleLabels: Record<UserRole, string> = {
+  ADMIN: 'Admin',
+  ALUMNI: 'Alumni',
+  STUDENT: 'Étudiant',
 }
 
 // ─── Actions rapides ─────────────────────────────────────────────────────────

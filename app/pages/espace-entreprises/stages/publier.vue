@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { StageFormData } from '~/components/espace-entreprises/stages/Form.vue'
+import type { InternshipFormData } from '~/components/espace-entreprises/stages/Form.vue'
 
 definePageMeta({
   layout: 'espace-entreprises',
@@ -13,21 +13,21 @@ useHead({
 const router = useRouter()
 const isSuccess = ref(false)
 const showPreview = ref(false)
-const previewData = ref<StageFormData | null>(null)
+const previewData = ref<InternshipFormData | null>(null)
 
-const handleSubmit = (data: StageFormData) => {
-  console.log('Stage publie:', data)
+const handleSubmit = (data: InternshipFormData) => {
+  console.log('Stage publié :', data)
   isSuccess.value = true
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-const handlePreview = (data: StageFormData) => {
+const handlePreview = (data: InternshipFormData) => {
   previewData.value = data
   showPreview.value = true
 }
 
-const handleSaveDraft = (data: StageFormData) => {
-  console.log('Brouillon sauvegarde:', data)
+const handleSaveDraft = (data: InternshipFormData) => {
+  console.log('Brouillon sauvegardé :', data)
   // TODO: Implement save draft
 }
 
@@ -67,7 +67,7 @@ const publishNewStage = () => {
         Proposer un stage
       </h1>
       <p class="text-repae-gray-500 dark:text-repae-gray-400 mt-2">
-        Attirez les meilleurs etudiants IT pour rejoindre votre equipe
+        Attirez les meilleurs étudiants IT pour rejoindre votre équipe
       </p>
     </div>
 
@@ -77,10 +77,10 @@ const publishNewStage = () => {
         <font-awesome-icon icon="fa-solid fa-check" class="text-4xl text-purple-500" />
       </div>
       <h2 class="text-2xl font-bold font-brand text-repae-gray-900 dark:text-white mb-2">
-        Stage publie avec succes !
+        Stage publié avec succès !
       </h2>
       <p class="text-repae-gray-500 dark:text-repae-gray-400 mb-8 max-w-md mx-auto">
-        Votre offre de stage est maintenant visible par les etudiants IT de notre reseau. Vous recevrez une notification pour chaque nouvelle candidature.
+        Votre offre de stage est maintenant visible par les étudiants IT de notre réseau. Vous recevrez une notification pour chaque nouvelle candidature.
       </p>
       <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
         <button

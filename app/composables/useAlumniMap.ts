@@ -50,6 +50,12 @@ export function useAlumniMap() {
 
   const alumniData = ref<Record<string, MapCountryData>>({})
   const loading = ref(true)
+  /**
+   * Vrai quand la carte affiche le jeu de repli de `data/alumni.ts` au lieu des données
+   * de l'API. Cas courant : visiteur anonyme, car `GET /alumnis` exige un JWT.
+   * Le composant DOIT alors afficher une mention « Données indicatives ».
+   */
+  const isIndicative = ref(false)
   const mainCountry = mockMainCountry // 'ci'
 
   const totalAlumni = computed(() => {
@@ -67,6 +73,7 @@ export function useAlumniMap() {
     // Si les deux échouent, fallback vers les données mock
     if (countriesResult.status === 'rejected' && alumniResult.status === 'rejected') {
       alumniData.value = mockAlumniData
+      isIndicative.value = true
       loading.value = false
       return
     }
@@ -77,6 +84,7 @@ export function useAlumniMap() {
     // Si pas d'alumni, fallback mock
     if (alumnis.length === 0) {
       alumniData.value = mockAlumniData
+      isIndicative.value = true
       loading.value = false
       return
     }
@@ -123,12 +131,14 @@ export function useAlumniMap() {
     }
 
     alumniData.value = result
+    isIndicative.value = false
     loading.value = false
   }
 
   return {
     alumniData,
     loading,
+    isIndicative,
     mainCountry,
     totalAlumni,
     loadMapData,

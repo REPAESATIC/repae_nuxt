@@ -37,9 +37,6 @@ watch(isSidebarCollapsed, (value) => {
 
 <template>
   <div class="min-h-screen bg-gray-50 dark:bg-repae-gray-950">
-    <!-- Notifications -->
-    <EspaceEntreprisesNotificationToast />
-
     <!-- Sidebar -->
     <EspaceEntreprisesSidebar
       :is-collapsed="isSidebarCollapsed"

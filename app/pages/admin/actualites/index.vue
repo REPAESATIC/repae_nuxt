@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { NewsItem, CategoryItem } from '~/composables/useNewsApi'
+import type { NewsItem, CategoryItem, PublicationStatus } from '~/composables/useNewsApi'
 import type { EventItem } from '~/composables/useEventsApi'
 
 definePageMeta({
@@ -25,7 +25,7 @@ const page = ref(1)
 const limit = ref(20)
 const loading = ref(true)
 const searchQuery = ref('')
-const statusFilter = ref<'DRAFT' | 'PUBLISHED' | 'ARCHIVED' | ''>('')
+const statusFilter = ref<PublicationStatus | ''>('')
 const categoryFilter = ref('')
 
 // Computed
@@ -227,6 +227,7 @@ const formatDate = (date: string) => {
         <option value="DRAFT">Brouillon</option>
         <option value="PUBLISHED">Publié</option>
         <option value="ARCHIVED">Archivé</option>
+        <option value="FINISHED">Terminé</option>
       </select>
 
       <!-- Category filter -->

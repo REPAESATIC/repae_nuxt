@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { AlumniItem } from '~/composables/useIdentityApi'
+import type { AlumniItem, SkillLevel } from '~/composables/useIdentityApi'
+import { skillLevelConfig } from '~/utils/labels'
 
 definePageMeta({
   layout: 'admin',
@@ -66,11 +67,12 @@ const formatDate = (date: string) => {
   })
 }
 
-const skillLevelConfig: Record<string, { label: string; class: string }> = {
-  BEGINNER: { label: 'Débutant', class: 'bg-gray-100 text-gray-600 dark:bg-gray-500/15 dark:text-gray-400' },
-  INTERMEDIATE: { label: 'Intermédiaire', class: 'bg-blue-100 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400' },
-  ADVANCED: { label: 'Avancé', class: 'bg-repae-blue-100 text-repae-blue-600 dark:bg-repae-blue-500/15 dark:text-repae-blue-400' },
-  EXPERT: { label: 'Expert', class: 'bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400' },
+// Couleurs des badges de niveau ; le libellé vient de `skillLevelConfig` (utils/labels.ts)
+const skillLevelBadgeClass: Record<SkillLevel, string> = {
+  BEGINNER: 'bg-gray-100 text-gray-600 dark:bg-gray-500/15 dark:text-gray-400',
+  INTERMEDIATE: 'bg-blue-100 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400',
+  ADVANCED: 'bg-repae-blue-100 text-repae-blue-600 dark:bg-repae-blue-500/15 dark:text-repae-blue-400',
+  EXPERT: 'bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400',
 }
 </script>
 
@@ -364,10 +366,10 @@ const skillLevelConfig: Record<string, { label: string; class: string }> = {
               <span
                 :class="[
                   'px-1.5 py-0.5 rounded text-[10px] font-semibold',
-                  skillLevelConfig[skill.level]?.class || ''
+                  skillLevelBadgeClass[skill.level]
                 ]"
               >
-                {{ skillLevelConfig[skill.level]?.label || skill.level }}
+                {{ skillLevelConfig[skill.level].label }}
               </span>
             </div>
           </div>

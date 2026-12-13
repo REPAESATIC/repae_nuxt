@@ -1,5 +1,13 @@
 // Composable pour les appels API News (CRUD) vers content-services
 
+/**
+ * Statut de publication partagé par les actualités et les événements
+ * (`PublicationStatusEnum`, content-services/src/domain/value-objects/event/publication-status.vo.ts).
+ * Transitions autorisées par le serveur : DRAFT → PUBLISHED, PUBLISHED → ARCHIVED | FINISHED,
+ * FINISHED → ARCHIVED (ARCHIVED est terminal).
+ */
+export type PublicationStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' | 'FINISHED'
+
 export interface NewsAuthor {
   id: string
   fullName: string
@@ -13,7 +21,11 @@ export interface NewsItem {
   content: string
   summary?: string
   coverImage?: string
-  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
+  status: PublicationStatus
+  /**
+   * Lecture seule : aucun DTO de création ou de modification de content-services
+   * n'accepte `isFeatured`, il n'est donc pas modifiable depuis l'interface.
+   */
   isFeatured: boolean
   publishedAt?: string
   author: NewsAuthor
@@ -37,7 +49,7 @@ export interface CreateNewsPayload {
   categoryId: string
   summary?: string
   slug?: string
-  status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
+  status?: PublicationStatus
   coverImage?: File | null
   authorAvatarUrl?: string
 }
@@ -47,7 +59,7 @@ export interface UpdateNewsPayload {
   slug?: string
   content?: string
   summary?: string
-  status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
+  status?: PublicationStatus
   coverImage?: File | null
   categoryId?: string
 }
@@ -121,7 +133,7 @@ export function useNewsApi() {
   const fetchNewsList = async (params?: {
     search?: string
     categoryId?: string
-    status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
+    status?: PublicationStatus
     featured?: boolean
     page?: number
     limit?: number
@@ -130,7 +142,8 @@ export function useNewsApi() {
     if (params?.search) query.set('search', params.search)
     if (params?.categoryId) query.set('categoryId', params.categoryId)
     if (params?.status) query.set('status', params.status)
-    if (params?.featured !== undefined) query.set('featured', String(params.featured))
+    // Le serveur ne filtre que sur `featured=true` : `false` y est ignoré (aucun filtre).
+    if (params?.featured) query.set('featured', 'true')
     if (params?.page) query.set('page', String(params.page))
     if (params?.limit) query.set('limit', String(params.limit))
 

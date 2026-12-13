@@ -1,9 +1,5 @@
 <script setup lang="ts">
-import type { UserProfile } from '@/data/espace-it/user-profile'
-import type { Formation } from '@/data/espace-it/formations'
-import type { Experience } from '@/data/espace-it/experiences'
-import type { Competence } from '@/data/espace-it/competences'
-import type { ProjetPortfolio } from '@/data/espace-it/portfolio'
+import type { AlumniItem, WorkExperienceItem, EducationItem, ProjectItem } from '@/composables/useIdentityApi'
 
 definePageMeta({
   layout: 'espace-it'
@@ -18,23 +14,13 @@ const {
   fetchProjects,
 } = useIdentityApi()
 
-const {
-  alumniToUserProfile,
-  workExperienceToExperience,
-  educationToFormation,
-  alumniSkillToCompetence,
-  projectToPortfolio,
-  enrichProfileWithCurrentJob,
-} = useProfileAdapter()
-
-// État réactif
+// État réactif (types de identity-service, sans conversion)
 const isLoading = ref(true)
 const error = ref<string | null>(null)
-const alumniProfile = ref<UserProfile | null>(null)
-const formations = ref<Formation[]>([])
-const experiences = ref<Experience[]>([])
-const competences = ref<Competence[]>([])
-const portfolio = ref<ProjetPortfolio[]>([])
+const alumni = ref<AlumniItem | null>(null)
+const experiences = ref<WorkExperienceItem[]>([])
+const educations = ref<EducationItem[]>([])
+const projects = ref<ProjectItem[]>([])
 
 const loadAlumniProfile = async () => {
   isLoading.value = true
@@ -42,29 +28,19 @@ const loadAlumniProfile = async () => {
 
   try {
     const alumniId = route.params.id as string
-    const alumni = await fetchAlumni(alumniId)
+    const found = await fetchAlumni(alumniId)
 
     // Charger les données liées en parallèle
     const [workExps, edus, projs] = await Promise.all([
-      fetchWorkExperiences(alumni.id).catch((e) => { console.error('Erreur chargement expériences:', e); return [] }),
-      fetchEducations(alumni.id).catch((e) => { console.error('Erreur chargement formations:', e); return [] }),
-      fetchProjects(alumni.id).catch((e) => { console.error('Erreur chargement portfolio:', e); return [] }),
+      fetchWorkExperiences(found.id).catch((e) => { console.error('Erreur chargement expériences:', e); return [] }),
+      fetchEducations(found.id).catch((e) => { console.error('Erreur chargement formations:', e); return [] }),
+      fetchProjects(found.id).catch((e) => { console.error('Erreur chargement portfolio:', e); return [] }),
     ])
 
-    // Transformer via useProfileAdapter
-    const mappedExperiences = workExps.map(workExperienceToExperience)
-    const mappedFormations = edus.map(educationToFormation)
-    const mappedCompetences = (alumni.skills || []).map(alumniSkillToCompetence)
-    const mappedPortfolio = projs.map(projectToPortfolio)
-
-    let profile = alumniToUserProfile(alumni)
-    profile = enrichProfileWithCurrentJob(profile, mappedExperiences)
-
-    alumniProfile.value = profile
-    experiences.value = mappedExperiences
-    formations.value = mappedFormations
-    competences.value = mappedCompetences
-    portfolio.value = mappedPortfolio
+    alumni.value = found
+    experiences.value = workExps
+    educations.value = edus
+    projects.value = projs
   } catch (e: any) {
     console.error('Erreur chargement profil alumni:', e)
     if (e?.response?.status === 404 || e?.statusCode === 404) {
@@ -82,8 +58,8 @@ onMounted(loadAlumniProfile)
 // SEO meta dynamique
 useSeoMeta({
   title: computed(() =>
-    alumniProfile.value
-      ? `${alumniProfile.value.prenom} ${alumniProfile.value.nom} | Annuaire IT REPAE`
+    alumni.value
+      ? `${alumni.value.firstName} ${alumni.value.lastName} | Annuaire IT REPAE`
       : 'Profil Alumni | Annuaire IT REPAE'
   ),
 })
@@ -108,7 +84,7 @@ useSeoMeta({
       </NuxtLink>
       <font-awesome-icon icon="fa-solid fa-chevron-right" class="text-xs text-repae-gray-400" />
       <span class="text-repae-gray-900 dark:text-white">
-        {{ alumniProfile ? `${alumniProfile.prenom} ${alumniProfile.nom}` : 'Profil' }}
+        {{ alumni ? `${alumni.firstName} ${alumni.lastName}` : 'Profil' }}
       </span>
     </nav>
 
@@ -168,13 +144,12 @@ useSeoMeta({
     </div>
 
     <!-- Profil Alumni -->
-    <template v-else-if="alumniProfile">
+    <template v-else-if="alumni">
       <EspaceItAnnuaireProfile
-        :profile="alumniProfile"
+        :alumni="alumni"
         :experiences="experiences"
-        :formations="formations"
-        :competences="competences"
-        :portfolio="portfolio"
+        :educations="educations"
+        :projects="projects"
       />
     </template>
   </div>

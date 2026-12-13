@@ -1,51 +1,43 @@
-import type { CurrentEntreprise } from '~/data/espace-entreprises/current-entreprise'
+// Données mock de l'administration des entreprises partenaires — aucun backend à ce jour.
+// Forme : `PartnerCompany` (app/types/company.ts) ; pagination `{ data, total, page, limit }`
+// comme les contrôleurs de identity-service.
 
-export type { CurrentEntreprise }
+import type { Paginated } from '~/composables/useIdentityApi'
+import type { CompanySector, CompanySize, PartnerCompany } from '~/types/company'
+import { companySectorConfig } from '~/utils/company-labels'
 
-// Secteurs d'activite disponibles
-export const secteursActivite: string[] = [
-  'Technologies de l\'information',
-  'Télécommunications',
-  'Finance & Banque',
-  'Énergie',
-  'Commerce & Distribution',
-  'Conseil & Audit',
-  'Santé',
-  'Éducation',
-]
+export const partnerCompaniesMock: PartnerCompany[] = []
 
-export const entreprisesMock: CurrentEntreprise[] = []
-
-export const findEntrepriseById = (id: string): CurrentEntreprise | undefined => {
-  return entreprisesMock.find(e => e.id === id)
+export const findPartnerCompanyById = (id: string): PartnerCompany | undefined => {
+  return partnerCompaniesMock.find(c => c.id === id)
 }
 
-export const getEntreprisesPaginated = (params: {
+export const getPartnerCompaniesPaginated = (params: {
   search?: string
-  verifie?: boolean | undefined
-  taille?: string
-  secteur?: string
+  isVerified?: boolean
+  size?: CompanySize
+  sector?: CompanySector
   page: number
   limit: number
-}): { data: CurrentEntreprise[]; total: number; page: number; limit: number } => {
-  let filtered = [...entreprisesMock]
+}): Paginated<PartnerCompany> => {
+  let filtered = [...partnerCompaniesMock]
 
   if (params.search) {
     const q = params.search.toLowerCase()
-    filtered = filtered.filter(e =>
-      e.nom.toLowerCase().includes(q)
-      || e.email_contact.toLowerCase().includes(q)
-      || e.secteur_activite.toLowerCase().includes(q),
+    filtered = filtered.filter(c =>
+      c.name.toLowerCase().includes(q)
+      || (c.contactEmail ?? '').toLowerCase().includes(q)
+      || companySectorConfig[c.sector].label.toLowerCase().includes(q),
     )
   }
-  if (params.verifie !== undefined) {
-    filtered = filtered.filter(e => e.verifie === params.verifie)
+  if (params.isVerified != null) {
+    filtered = filtered.filter(c => c.isVerified === params.isVerified)
   }
-  if (params.taille) {
-    filtered = filtered.filter(e => e.taille === params.taille)
+  if (params.size) {
+    filtered = filtered.filter(c => c.size === params.size)
   }
-  if (params.secteur) {
-    filtered = filtered.filter(e => e.secteur_activite === params.secteur)
+  if (params.sector) {
+    filtered = filtered.filter(c => c.sector === params.sector)
   }
 
   const total = filtered.length

@@ -1,40 +1,29 @@
-// Donnees mock de l'entreprise connectee (Entreprise partenaire authentifiee)
-export interface CurrentEntreprise {
-  id: string
-  nom: string
-  logo_url: string
-  secteur_activite: string
-  taille: 'startup' | 'pme' | 'grande_entreprise'
-  description: string
-  site_web: string
-  telephone: string
-  email_contact: string
-  adresse: string
-  ville: string
-  pays: string
-  verifie: boolean
-  points_fidelite: number
-  badge_recruteur: 'bronze' | 'silver' | 'gold' | 'platinum'
-  date_creation: string
-}
+// Données mock de l'entreprise partenaire connectée (espace entreprises).
+// Aucun backend entreprise à ce jour : forme alignée sur `PartnerCompany` (app/types/company.ts).
+// Points et palier de fidélité : `LoyaltyAccount` (app/data/espace-entreprises/fidelite.ts).
 
-export const currentEntreprise: CurrentEntreprise = {
-  id: '1',
-  nom: 'TechCorp CI',
-  logo_url: 'https://picsum.photos/seed/techcorp/150/150',
-  secteur_activite: 'Technologies de l\'information',
-  taille: 'pme',
-  description: 'TechCorp CI est une entreprise leader dans le developpement de solutions numeriques en Cote d\'Ivoire. Nous accompagnons les entreprises dans leur transformation digitale.',
-  site_web: 'https://techcorp.ci',
-  telephone: '+225 27 20 00 00 00',
-  email_contact: 'contact@techcorp.ci',
-  adresse: '123 Boulevard de la Republique',
-  ville: 'Abidjan',
-  pays: 'Cote d\'Ivoire',
-  verifie: true,
-  points_fidelite: 275,
-  badge_recruteur: 'gold',
-  date_creation: '2020-01-15'
+import type { PartnerCompany } from '~/types/company'
+
+export const currentCompany: PartnerCompany = {
+  id: 'c1000000-0000-4000-8000-000000000001',
+  userId: 'b1000000-0000-4000-8000-000000000101',
+  name: 'TechCorp CI',
+  logoUrl: 'https://picsum.photos/seed/techcorp/150/150',
+  summary: null,
+  description: 'TechCorp CI est une entreprise leader dans le développement de solutions numériques en Côte d\'Ivoire. Nous accompagnons les entreprises dans leur transformation digitale.',
+  sector: 'INFORMATION_TECHNOLOGY',
+  size: 'SME',
+  websiteUrl: 'https://techcorp.ci',
+  linkedinUrl: null,
+  contactEmail: 'contact@techcorp.ci',
+  phoneNumber: '+225 27 20 00 00 00',
+  address: '123 Boulevard de la République',
+  city: 'Abidjan',
+  country: 'Côte d\'Ivoire',
+  countryId: null,
+  isVerified: true,
+  createdAt: '2020-01-15T09:00:00.000Z',
+  updatedAt: '2024-01-20T09:00:00.000Z',
 }
 
 // Navigation items pour l'Espace Entreprises
@@ -59,7 +48,7 @@ export const espaceEntreprisesNavItems: NavItem[] = [
     label: 'Mes offres d\'emploi',
     href: '/espace-entreprises/offres',
     icon: 'fa-solid fa-briefcase',
-    description: 'Gerer vos offres'
+    description: 'Gérer vos offres'
   },
   {
     id: 'publier-offre',
@@ -84,24 +73,25 @@ export const espaceEntreprisesNavItems: NavItem[] = [
   },
   {
     id: 'fidelite',
-    label: 'Programme fidelite',
+    label: 'Programme fidélité',
     href: '/espace-entreprises/fidelite',
     icon: 'fa-solid fa-star',
     description: 'Vos points et avantages'
   }
 ]
 
-// Statistiques mock pour le dashboard
-export interface DashboardStats {
-  offresActives: number
-  candidaturesRecues: number
-  profilsConsultes: number
-  tauxReponse: number
+// Statistiques mock pour le tableau de bord
+export interface CompanyDashboardStats {
+  activeOffersCount: number
+  applicationsReceivedCount: number
+  profileViewsCount: number
+  /** Taux de réponse aux candidatures, en pourcentage. */
+  responseRate: number
 }
 
-export const dashboardStats: DashboardStats = {
-  offresActives: 5,
-  candidaturesRecues: 47,
-  profilsConsultes: 128,
-  tauxReponse: 85
+export const companyDashboardStats: CompanyDashboardStats = {
+  activeOffersCount: 5,
+  applicationsReceivedCount: 47,
+  profileViewsCount: 128,
+  responseRate: 85,
 }

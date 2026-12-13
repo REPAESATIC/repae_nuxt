@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import type { StatutOffre } from '~/data/espace-entreprises/offres-emploi'
-import { statutConfig } from '~/data/espace-entreprises/offres-emploi'
+import type { JobOfferStatus } from '~/types/job'
+import { jobOfferStatusConfig } from '~/utils/job-labels'
 
 const props = defineProps<{
-  statut: StatutOffre
+  status: JobOfferStatus
   showIcon?: boolean
 }>()
 
-const config = computed(() => statutConfig[props.statut])
+const config = computed(() => jobOfferStatusConfig[props.status])
 </script>
 
 <template>

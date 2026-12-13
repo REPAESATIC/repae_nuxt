@@ -50,7 +50,7 @@ onMounted(async () => {
   ])
 
   if (featuredResult && featuredResult.data.length > 0) {
-    featuredArticle.value = featuredResult.data[0]
+    featuredArticle.value = featuredResult.data[0] ?? null
   }
   categories.value = categoriesResult.data
 
@@ -70,10 +70,16 @@ const getCategoryName = (categoryId: string) => {
   return categories.value.find(c => c.id === categoryId)?.name || ''
 }
 
+// La couleur vient de la catégorie (`hexColor`, donnée dynamique) : elle passe par `:style`.
+// Une classe construite à l'exécution (`text-[${hex}]`) n'est jamais compilée par Tailwind.
 const getCategoryColor = (categoryId: string) => {
   const cat = categories.value.find(c => c.id === categoryId)
-  if (!cat) return 'text-repae-blue-500'
-  return `text-[${cat.hexColor}]`
+  return cat?.hexColor ? '' : 'text-repae-blue-500 dark:text-repae-blue-400'
+}
+
+const getCategoryStyle = (categoryId: string) => {
+  const cat = categories.value.find(c => c.id === categoryId)
+  return cat?.hexColor ? { color: cat.hexColor } : undefined
 }
 
 const formatDate = (dateString?: string) => {
@@ -138,7 +144,7 @@ const formatDate = (dateString?: string) => {
           </NuxtLink>
 
           <div class="mt-6">
-            <p :class="getCategoryColor(featuredArticle.categoryId)" class="font-semibold text-lg">
+            <p :class="getCategoryColor(featuredArticle.categoryId)" :style="getCategoryStyle(featuredArticle.categoryId)" class="font-semibold text-lg">
               {{ getCategoryName(featuredArticle.categoryId) }}
             </p>
 
@@ -258,7 +264,7 @@ const formatDate = (dateString?: string) => {
             <!-- Content -->
             <div class="p-5">
               <!-- Category -->
-              <p :class="getCategoryColor(article.categoryId)" class="font-semibold text-sm mb-2">
+              <p :class="getCategoryColor(article.categoryId)" :style="getCategoryStyle(article.categoryId)" class="font-semibold text-sm mb-2">
                 {{ getCategoryName(article.categoryId) }}
               </p>
 

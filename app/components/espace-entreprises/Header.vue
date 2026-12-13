@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { currentEntreprise } from '@/data/espace-entreprises/current-entreprise'
+import type { ItNotification } from '~/composables/useItUser'
+import { currentCompany } from '~/data/espace-entreprises/current-entreprise'
+import { currentLoyaltyAccount, getLoyaltyTier } from '~/data/espace-entreprises/fidelite'
+import { loyaltyTierConfig } from '~/utils/loyalty-labels'
 
 const props = defineProps<{
   isSidebarCollapsed: boolean
@@ -13,35 +16,54 @@ const { isDark, toggle: toggleDarkMode } = useDarkMode()
 const isUserMenuOpen = ref(false)
 const isNotificationsOpen = ref(false)
 
-// Mock notifications pour entreprise
-const notifications = ref([
-  { id: 1, title: 'Nouvelle candidature', message: 'Jean Kouassi a postule a votre offre Developpeur Full Stack', time: 'Il y a 30min', unread: true },
-  { id: 2, title: 'Offre expiree', message: 'Votre offre "Stage Data Analyst" expire dans 3 jours', time: 'Il y a 2h', unread: true },
-  { id: 3, title: 'Badge debloque', message: 'Felicitations ! Vous avez atteint le badge Gold', time: 'Il y a 1j', unread: false }
+// Mock notifications pour entreprise — même forme que l'entité Notification (identity-service)
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000).toISOString()
+const notifications = ref<ItNotification[]>([
+  {
+    id: 'ab000000-0000-4000-8000-000000000001',
+    subject: 'Nouvelle candidature',
+    content: 'Jean Kouassi a postulé à votre offre Développeur Full Stack',
+    isRead: false,
+    createdAt: minutesAgo(30),
+    updatedAt: minutesAgo(30),
+  },
+  {
+    id: 'ab000000-0000-4000-8000-000000000002',
+    subject: 'Offre bientôt expirée',
+    content: 'Votre offre « Stage Data Analyst » expire dans 3 jours',
+    isRead: false,
+    createdAt: minutesAgo(2 * 60),
+    updatedAt: minutesAgo(2 * 60),
+  },
+  {
+    id: 'ab000000-0000-4000-8000-000000000003',
+    subject: 'Badge débloqué',
+    content: 'Félicitations ! Vous avez atteint le badge Gold',
+    isRead: true,
+    createdAt: minutesAgo(24 * 60),
+    updatedAt: minutesAgo(24 * 60),
+  },
 ])
 
-const unreadCount = computed(() => notifications.value.filter(n => n.unread).length)
+const unreadCount = computed(() => notifications.value.filter(n => !n.isRead).length)
 
-// Badge label
-const badgeLabel = computed(() => {
-  const badges: Record<string, string> = {
-    bronze: 'Bronze',
-    silver: 'Silver',
-    gold: 'Gold',
-    platinum: 'Platinum'
-  }
-  return badges[currentEntreprise.badge_recruteur] || 'Bronze'
-})
+// Formatage date relative
+const formatRelativeDate = (dateStr: string): string => {
+  const diffMs = Date.now() - new Date(dateStr).getTime()
+  const diffMinutes = Math.floor(diffMs / (1000 * 60))
+  const diffHours = Math.floor(diffMinutes / 60)
+  const diffDays = Math.floor(diffHours / 24)
 
-const badgeColor = computed(() => {
-  const colors: Record<string, string> = {
-    bronze: 'text-orange-600 bg-orange-100 dark:bg-orange-500/20 dark:text-orange-400',
-    silver: 'text-gray-600 bg-gray-200 dark:bg-gray-500/20 dark:text-gray-300',
-    gold: 'text-amber-600 bg-amber-100 dark:bg-amber-500/20 dark:text-amber-400',
-    platinum: 'text-purple-600 bg-purple-100 dark:bg-purple-500/20 dark:text-purple-400'
-  }
-  return colors[currentEntreprise.badge_recruteur] || colors.bronze
-})
+  if (diffMinutes < 1) return 'À l\'instant'
+  if (diffMinutes < 60) return `Il y a ${diffMinutes} min`
+  if (diffHours < 24) return `Il y a ${diffHours}h`
+  if (diffDays === 1) return 'Hier'
+  if (diffDays < 7) return `Il y a ${diffDays} jours`
+  return new Date(dateStr).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+}
+
+// Palier de fidélité déduit du solde de points
+const loyaltyTier = computed(() => loyaltyTierConfig[getLoyaltyTier(currentLoyaltyAccount.pointsBalance)])
 </script>
 
 <template>
@@ -80,7 +102,7 @@ const badgeColor = computed(() => {
         <div class="hidden md:flex items-center gap-2 px-3 py-1.5 bg-emerald-50 dark:bg-emerald-500/10 rounded-xl">
           <font-awesome-icon icon="fa-solid fa-star" class="text-emerald-500" />
           <span class="text-sm font-semibold font-brand text-emerald-600 dark:text-emerald-400">
-            {{ currentEntreprise.points_fidelite }} pts
+            {{ currentLoyaltyAccount.pointsBalance }} pts
           </span>
         </div>
 
@@ -138,25 +160,25 @@ const badgeColor = computed(() => {
                   :key="notif.id"
                   :class="[
                     'px-4 py-3 hover:bg-gray-50 dark:hover:bg-repae-gray-700 transition-colors cursor-pointer border-b border-gray-100 dark:border-repae-gray-700 last:border-b-0',
-                    notif.unread ? 'bg-emerald-50/50 dark:bg-emerald-500/5' : ''
+                    !notif.isRead ? 'bg-emerald-50/50 dark:bg-emerald-500/5' : ''
                   ]"
                 >
                   <div class="flex items-start gap-3">
                     <div
                       :class="[
                         'w-2 h-2 rounded-full mt-2 flex-shrink-0',
-                        notif.unread ? 'bg-emerald-500' : 'bg-transparent'
+                        !notif.isRead ? 'bg-emerald-500' : 'bg-transparent'
                       ]"
                     />
                     <div class="flex-1 min-w-0">
                       <p class="font-medium font-brand text-sm text-repae-gray-900 dark:text-white">
-                        {{ notif.title }}
+                        {{ notif.subject }}
                       </p>
                       <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400 mt-0.5 line-clamp-2">
-                        {{ notif.message }}
+                        {{ notif.content }}
                       </p>
                       <p class="text-xs text-repae-gray-400 dark:text-repae-gray-500 mt-1">
-                        {{ notif.time }}
+                        {{ formatRelativeDate(notif.createdAt) }}
                       </p>
                     </div>
                   </div>
@@ -178,13 +200,13 @@ const badgeColor = computed(() => {
             class="flex items-center gap-3 p-1.5 pr-3 rounded-xl bg-gray-100 dark:bg-repae-gray-800 hover:bg-gray-200 dark:hover:bg-repae-gray-700 transition-colors cursor-pointer"
           >
             <img
-              :src="currentEntreprise.logo_url"
-              :alt="currentEntreprise.nom"
+              :src="currentCompany.logoUrl ?? undefined"
+              :alt="currentCompany.name"
               class="w-8 h-8 rounded-lg object-cover"
             />
             <div class="hidden sm:block text-left">
               <p class="text-sm font-medium font-brand text-repae-gray-900 dark:text-white">
-                {{ currentEntreprise.nom }}
+                {{ currentCompany.name }}
               </p>
             </div>
             <font-awesome-icon
@@ -212,24 +234,24 @@ const badgeColor = computed(() => {
               <div class="px-4 py-3 border-b border-gray-200 dark:border-repae-gray-700">
                 <div class="flex items-center gap-3">
                   <img
-                    :src="currentEntreprise.logo_url"
-                    :alt="currentEntreprise.nom"
+                    :src="currentCompany.logoUrl ?? undefined"
+                    :alt="currentCompany.name"
                     class="w-10 h-10 rounded-lg object-cover"
                   />
                   <div class="flex-1 min-w-0">
                     <p class="font-medium font-brand text-repae-gray-900 dark:text-white truncate">
-                      {{ currentEntreprise.nom }}
+                      {{ currentCompany.name }}
                     </p>
                     <div class="flex items-center gap-2 mt-1">
-                      <span :class="['text-xs font-semibold px-2 py-0.5 rounded-full', badgeColor]">
-                        {{ badgeLabel }}
+                      <span :class="['text-xs font-semibold px-2 py-0.5 rounded-full', loyaltyTier.bgColor, loyaltyTier.textColor]">
+                        {{ loyaltyTier.label }}
                       </span>
                       <span
-                        v-if="currentEntreprise.verifie"
+                        v-if="currentCompany.isVerified"
                         class="text-xs text-emerald-500 flex items-center gap-1"
                       >
                         <font-awesome-icon icon="fa-solid fa-check-circle" />
-                        Verifie
+                        Vérifié
                       </span>
                     </div>
                   </div>
@@ -241,7 +263,7 @@ const badgeColor = computed(() => {
                 <div class="flex items-center gap-2">
                   <font-awesome-icon icon="fa-solid fa-star" class="text-emerald-500" />
                   <span class="text-sm font-semibold font-brand text-emerald-600 dark:text-emerald-400">
-                    {{ currentEntreprise.points_fidelite }} points fidelite
+                    {{ currentLoyaltyAccount.pointsBalance }} points fidélité
                   </span>
                 </div>
               </div>
@@ -261,7 +283,7 @@ const badgeColor = computed(() => {
                   @click="isUserMenuOpen = false"
                 >
                   <font-awesome-icon icon="fa-solid fa-star" class="text-repae-gray-400 w-4" />
-                  <span class="text-sm font-brand text-repae-gray-700 dark:text-repae-gray-300">Programme fidelite</span>
+                  <span class="text-sm font-brand text-repae-gray-700 dark:text-repae-gray-300">Programme fidélité</span>
                 </NuxtLink>
                 <NuxtLink
                   to="/espace-entreprises/parametres"

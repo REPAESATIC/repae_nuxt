@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import type { OffreEmploi, StatutOffre } from '~/data/espace-entreprises/offres-emploi'
-import { offresEmploiList, offresStats, statutConfig } from '~/data/espace-entreprises/offres-emploi'
+import type { JobOffer, JobOfferStatus } from '~/types/job'
+import { isInternshipOffer } from '~/utils/job-labels'
+import { computeJobOfferStats, getCompanyJobOffers } from '~/data/jobs/job-offers'
+import { currentCompany } from '~/data/espace-entreprises/current-entreprise'
 
 definePageMeta({
   layout: 'espace-entreprises',
@@ -13,49 +15,61 @@ useHead({
 
 const router = useRouter()
 
+// Offres d'emploi de l'entreprise connectée (les stages ont leur propre page)
+const offresEmploi = getCompanyJobOffers(currentCompany.id).filter(o => !isInternshipOffer(o))
+const offresStats = computeJobOfferStats(offresEmploi)
+
 // Filters
-const selectedStatut = ref<StatutOffre | 'all'>('all')
+const selectedStatut = ref<JobOfferStatus | 'all'>('all')
 const searchQuery = ref('')
 
 // Filtered offers
 const filteredOffres = computed(() => {
-  let result = [...offresEmploiList]
+  let result = [...offresEmploi]
 
   // Filter by status
   if (selectedStatut.value !== 'all') {
-    result = result.filter(offre => offre.statut === selectedStatut.value)
+    result = result.filter(offre => offre.status === selectedStatut.value)
   }
 
   // Filter by search query
   if (searchQuery.value) {
     const query = searchQuery.value.toLowerCase()
     result = result.filter(offre =>
-      offre.titre.toLowerCase().includes(query) ||
-      offre.ville.toLowerCase().includes(query) ||
-      offre.competences_requises.some(c => c.toLowerCase().includes(query))
+      offre.title.toLowerCase().includes(query) ||
+      offre.city.toLowerCase().includes(query) ||
+      offre.requiredSkills.some(skill => skill.name.toLowerCase().includes(query))
     )
   }
 
   // Sort by date (newest first)
-  result.sort((a, b) => new Date(b.date_creation).getTime() - new Date(a.date_creation).getTime())
+  result.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 
   return result
 })
 
-// Status tabs
-const statusTabs = computed(() => [
+// Status tabs (libellés au pluriel, indexés par statut)
+const statusTabLabels: Partial<Record<JobOfferStatus, string>> = {
+  PUBLISHED: 'Publiées',
+  DRAFT: 'Brouillons',
+  EXPIRED: 'Expirées',
+  CLOSED: 'Clôturées'
+}
+
+const statusTabs = computed<{ value: JobOfferStatus | 'all'; label: string; count: number }[]>(() => [
   { value: 'all', label: 'Toutes', count: offresStats.total },
-  { value: 'publiee', label: 'Publiees', count: offresStats.publiees },
-  { value: 'brouillon', label: 'Brouillons', count: offresStats.brouillons },
-  { value: 'expiree', label: 'Expirees', count: offresStats.expirees },
-  { value: 'cloturee', label: 'Cloturees', count: offresStats.cloturees }
+  ...(Object.keys(statusTabLabels) as JobOfferStatus[]).map(status => ({
+    value: status,
+    label: statusTabLabels[status] ?? status,
+    count: offresStats.byStatus[status]
+  }))
 ])
 
 // Preview modal
 const showPreviewModal = ref(false)
-const selectedOffre = ref<OffreEmploi | null>(null)
+const selectedOffre = ref<JobOffer | null>(null)
 
-const openPreview = (offre: OffreEmploi) => {
+const openPreview = (offre: JobOffer) => {
   selectedOffre.value = offre
   showPreviewModal.value = true
 }
@@ -96,7 +110,7 @@ const handlePublish = (id: string) => {
           Mes offres d'emploi
         </h1>
         <p class="text-repae-gray-500 dark:text-repae-gray-400 mt-1">
-          Gerez vos offres d'emploi et suivez les candidatures
+          Gérez vos offres d'emploi et suivez les candidatures
         </p>
       </div>
       <NuxtLink
@@ -117,7 +131,7 @@ const handlePublish = (id: string) => {
           </div>
           <div>
             <p class="text-2xl font-bold font-brand text-repae-gray-900 dark:text-white">
-              {{ offresStats.publiees }}
+              {{ offresStats.byStatus.PUBLISHED }}
             </p>
             <p class="text-xs text-repae-gray-400">Offres actives</p>
           </div>
@@ -131,7 +145,7 @@ const handlePublish = (id: string) => {
           </div>
           <div>
             <p class="text-2xl font-bold font-brand text-repae-gray-900 dark:text-white">
-              {{ offresStats.totalVues }}
+              {{ offresStats.viewCount }}
             </p>
             <p class="text-xs text-repae-gray-400">Vues totales</p>
           </div>
@@ -145,7 +159,7 @@ const handlePublish = (id: string) => {
           </div>
           <div>
             <p class="text-2xl font-bold font-brand text-repae-gray-900 dark:text-white">
-              {{ offresStats.totalCandidatures }}
+              {{ offresStats.applicationCount }}
             </p>
             <p class="text-xs text-repae-gray-400">Candidatures</p>
           </div>
@@ -159,7 +173,7 @@ const handlePublish = (id: string) => {
           </div>
           <div>
             <p class="text-2xl font-bold font-brand text-emerald-500">
-              {{ offresStats.candidaturesNonLues }}
+              {{ offresStats.unreadApplicationCount }}
             </p>
             <p class="text-xs text-repae-gray-400">Non lues</p>
           </div>
@@ -182,7 +196,7 @@ const handlePublish = (id: string) => {
                 ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
                 : 'text-repae-gray-500 dark:text-repae-gray-400 hover:bg-gray-100 dark:hover:bg-repae-gray-700'
             ]"
-            @click="selectedStatut = tab.value as StatutOffre | 'all'"
+            @click="selectedStatut = tab.value"
           >
             {{ tab.label }}
             <span
@@ -237,7 +251,7 @@ const handlePublish = (id: string) => {
       </div>
       <h3 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white mb-2">
         <template v-if="searchQuery || selectedStatut !== 'all'">
-          Aucune offre trouvee
+          Aucune offre trouvée
         </template>
         <template v-else>
           Aucune offre pour le moment
@@ -245,10 +259,10 @@ const handlePublish = (id: string) => {
       </h3>
       <p class="text-repae-gray-500 dark:text-repae-gray-400 mb-6">
         <template v-if="searchQuery || selectedStatut !== 'all'">
-          Essayez de modifier vos criteres de recherche
+          Essayez de modifier vos critères de recherche
         </template>
         <template v-else>
-          Commencez par publier votre premiere offre d'emploi
+          Commencez par publier votre première offre d'emploi
         </template>
       </p>
       <NuxtLink
@@ -266,7 +280,7 @@ const handlePublish = (id: string) => {
         @click="searchQuery = ''; selectedStatut = 'all'"
       >
         <font-awesome-icon icon="fa-solid fa-times" />
-        Reinitialiser les filtres
+        Réinitialiser les filtres
       </button>
     </div>
 

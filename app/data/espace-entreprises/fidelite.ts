@@ -1,254 +1,250 @@
-// Donnees mock du programme de fidelite entreprises
+// Données mock du programme de fidélité des entreprises — aucun backend à ce jour.
+// Types : app/types/loyalty.ts. Libellés et couleurs : app/utils/loyalty-labels.ts.
+//
+// Le palier n'est jamais stocké : il se déduit du solde (`getLoyaltyTier`).
 
-export type BadgeNiveau = 'bronze' | 'silver' | 'gold' | 'platinum'
+import type {
+  LoyaltyAccount,
+  LoyaltyEarningRule,
+  LoyaltyTier,
+  LoyaltyTierDefinition,
+  LoyaltyTransaction,
+} from '~/types/loyalty'
+import { currentCompany } from '~/data/espace-entreprises/current-entreprise'
 
-export interface Badge {
-  niveau: BadgeNiveau
-  nom: string
-  pointsMin: number
-  pointsMax: number
-  couleur: string
-  bgColor: string
-  textColor: string
-  icon: string
-  avantages: string[]
-}
+// ─── Paliers (table de valeurs UNIQUE) ─────────────────────────────────────────
 
-export interface PointsTransaction {
-  id: string
-  date: string
-  type: 'gain' | 'depense'
-  points: number
-  description: string
-  categorie: string
-}
-
-export interface EntrepriseFidelite {
-  entreprise_id: string
-  points_actuels: number
-  badge_actuel: BadgeNiveau
-  total_points_gagnes: number
-  total_points_depenses: number
-  historique: PointsTransaction[]
-}
-
-// Configuration des badges
-export const badgesConfig: Record<BadgeNiveau, Badge> = {
-  bronze: {
-    niveau: 'bronze',
-    nom: 'Bronze',
-    pointsMin: 0,
-    pointsMax: 99,
-    couleur: '#CD7F32',
-    bgColor: 'bg-amber-100 dark:bg-amber-500/20',
-    textColor: 'text-amber-700 dark:text-amber-400',
-    icon: 'fa-solid fa-medal',
-    avantages: [
-      'Acces a la plateforme de recrutement',
-      'Publication d\'offres d\'emploi et stages',
-      'Consultation des profils IT'
-    ]
+/** Paliers ordonnés du plus bas au plus haut. */
+export const loyaltyTiers: LoyaltyTierDefinition[] = [
+  {
+    tier: 'BRONZE',
+    minPoints: 0,
+    maxPoints: 99,
+    perks: [
+      'Accès à la plateforme de recrutement',
+      'Publication d\'offres d\'emploi et de stages',
+      'Consultation des profils IT',
+    ],
   },
-  silver: {
-    niveau: 'silver',
-    nom: 'Silver',
-    pointsMin: 100,
-    pointsMax: 249,
-    couleur: '#C0C0C0',
-    bgColor: 'bg-gray-200 dark:bg-gray-500/20',
-    textColor: 'text-gray-700 dark:text-gray-300',
-    icon: 'fa-solid fa-medal',
-    avantages: [
+  {
+    tier: 'SILVER',
+    minPoints: 100,
+    maxPoints: 249,
+    perks: [
       'Tous les avantages Bronze',
-      'Mise en avant des offres dans les resultats',
-      'Badge "Recruteur Silver" sur le profil',
-      'Support prioritaire'
-    ]
+      'Mise en avant des offres dans les résultats',
+      'Badge « Recruteur Silver » sur le profil',
+      'Support prioritaire',
+    ],
   },
-  gold: {
-    niveau: 'gold',
-    nom: 'Gold',
-    pointsMin: 250,
-    pointsMax: 499,
-    couleur: '#FFD700',
-    bgColor: 'bg-yellow-100 dark:bg-yellow-500/20',
-    textColor: 'text-yellow-700 dark:text-yellow-400',
-    icon: 'fa-solid fa-crown',
-    avantages: [
+  {
+    tier: 'GOLD',
+    minPoints: 250,
+    maxPoints: 499,
+    perks: [
       'Tous les avantages Silver',
-      'Acces prioritaire aux CV des talents',
-      'Statistiques avancees sur les candidatures',
-      'Invitation aux evenements networking',
-      'Newsletter exclusive recruteurs'
-    ]
+      'Accès prioritaire aux CV des talents',
+      'Statistiques avancées sur les candidatures',
+      'Invitation aux événements networking',
+      'Newsletter exclusive recruteurs',
+    ],
   },
-  platinum: {
-    niveau: 'platinum',
-    nom: 'Platinum',
-    pointsMin: 500,
-    pointsMax: Infinity,
-    couleur: '#E5E4E2',
-    bgColor: 'bg-gradient-to-r from-purple-100 to-blue-100 dark:from-purple-500/20 dark:to-blue-500/20',
-    textColor: 'text-purple-700 dark:text-purple-400',
-    icon: 'fa-solid fa-gem',
-    avantages: [
+  {
+    tier: 'PLATINUM',
+    minPoints: 500,
+    maxPoints: null,
+    perks: [
       'Tous les avantages Gold',
-      'Evenements dedies exclusifs',
-      'Accompagnement personnalise RH',
-      'Visibilite maximale entreprise',
-      'Acces aux talents avant publication',
-      'Partenariat strategique REPAE'
-    ]
-  }
-}
-
-// Configuration des gains de points
-export const pointsGainsConfig = [
-  { action: 'Publication d\'une offre d\'emploi', points: 10, icon: 'fa-solid fa-briefcase' },
-  { action: 'Publication d\'un stage', points: 10, icon: 'fa-solid fa-graduation-cap' },
-  { action: 'Recrutement confirme', points: 50, icon: 'fa-solid fa-user-check' },
-  { action: 'Profil IT consulte', points: 1, icon: 'fa-solid fa-eye' },
-  { action: 'Reponse a une candidature', points: 5, icon: 'fa-solid fa-reply' },
-  { action: 'Participation a un evenement', points: 20, icon: 'fa-solid fa-calendar-check' }
+      'Événements dédiés exclusifs',
+      'Accompagnement RH personnalisé',
+      'Visibilité maximale de l\'entreprise',
+      'Accès aux talents avant publication',
+      'Partenariat stratégique REPAE',
+    ],
+  },
 ]
 
-// Donnees mock entreprise fidelite
-export const entrepriseFideliteMock: EntrepriseFidelite = {
-  entreprise_id: '1',
-  points_actuels: 285,
-  badge_actuel: 'gold',
-  total_points_gagnes: 450,
-  total_points_depenses: 165,
-  historique: [
-    {
-      id: 'h1',
-      date: '2024-01-20',
-      type: 'gain',
-      points: 50,
-      description: 'Recrutement confirme - Jean Kouassi',
-      categorie: 'recrutement'
-    },
-    {
-      id: 'h2',
-      date: '2024-01-18',
-      type: 'gain',
-      points: 10,
-      description: 'Publication offre - Developpeur Full Stack',
-      categorie: 'publication'
-    },
-    {
-      id: 'h3',
-      date: '2024-01-15',
-      type: 'depense',
-      points: 50,
-      description: 'Mise en avant offre pendant 7 jours',
-      categorie: 'avantage'
-    },
-    {
-      id: 'h4',
-      date: '2024-01-12',
-      type: 'gain',
-      points: 5,
-      description: 'Reponse candidature - Marie Kone',
-      categorie: 'candidature'
-    },
-    {
-      id: 'h5',
-      date: '2024-01-10',
-      type: 'gain',
-      points: 20,
-      description: 'Participation - Forum Emploi IT 2024',
-      categorie: 'evenement'
-    },
-    {
-      id: 'h6',
-      date: '2024-01-08',
-      type: 'gain',
-      points: 1,
-      description: 'Consultation profil - Aminata Diallo',
-      categorie: 'consultation'
-    },
-    {
-      id: 'h7',
-      date: '2024-01-08',
-      type: 'gain',
-      points: 1,
-      description: 'Consultation profil - Paul Mensah',
-      categorie: 'consultation'
-    },
-    {
-      id: 'h8',
-      date: '2024-01-05',
-      type: 'depense',
-      points: 100,
-      description: 'Acces premium CV pendant 1 mois',
-      categorie: 'avantage'
-    },
-    {
-      id: 'h9',
-      date: '2024-01-03',
-      type: 'gain',
-      points: 10,
-      description: 'Publication stage - Stage Data Science',
-      categorie: 'publication'
-    },
-    {
-      id: 'h10',
-      date: '2024-01-02',
-      type: 'gain',
-      points: 5,
-      description: 'Reponse candidature - Ibrahim Traore',
-      categorie: 'candidature'
-    },
-    {
-      id: 'h11',
-      date: '2023-12-28',
-      type: 'gain',
-      points: 50,
-      description: 'Recrutement confirme - Fatou Sylla',
-      categorie: 'recrutement'
-    },
-    {
-      id: 'h12',
-      date: '2023-12-20',
-      type: 'depense',
-      points: 15,
-      description: 'Badge entreprise premium',
-      categorie: 'avantage'
-    }
-  ]
-}
+/** Ordre des paliers, du plus bas au plus haut. */
+export const LOYALTY_TIERS: LoyaltyTier[] = loyaltyTiers.map(t => t.tier)
 
-// Fonctions utilitaires
-export const getBadgeForPoints = (points: number): Badge => {
-  if (points >= badgesConfig.platinum.pointsMin) return badgesConfig.platinum
-  if (points >= badgesConfig.gold.pointsMin) return badgesConfig.gold
-  if (points >= badgesConfig.silver.pointsMin) return badgesConfig.silver
-  return badgesConfig.bronze
-}
+const tierIndex = (tier: LoyaltyTier): number => LOYALTY_TIERS.indexOf(tier)
 
-export const getNextBadge = (currentBadge: BadgeNiveau): Badge | null => {
-  const order: BadgeNiveau[] = ['bronze', 'silver', 'gold', 'platinum']
-  const currentIndex = order.indexOf(currentBadge)
-  if (currentIndex < order.length - 1) {
-    return badgesConfig[order[currentIndex + 1]]
+export const getLoyaltyTierDefinition = (tier: LoyaltyTier): LoyaltyTierDefinition =>
+  loyaltyTiers[tierIndex(tier)] ?? loyaltyTiers[0]!
+
+/** Palier correspondant à un solde de points. */
+export const getLoyaltyTier = (points: number): LoyaltyTier => {
+  let current: LoyaltyTier = 'BRONZE'
+  for (const t of loyaltyTiers) {
+    if (points >= t.minPoints) current = t.tier
   }
-  return null
+  return current
 }
 
-export const getProgressToNextBadge = (points: number, currentBadge: BadgeNiveau): number => {
-  const nextBadge = getNextBadge(currentBadge)
-  if (!nextBadge) return 100 // Already at max
+/** `true` si `tier` est au moins égal à `minTier`. */
+export const isTierAtLeast = (tier: LoyaltyTier, minTier: LoyaltyTier): boolean =>
+  tierIndex(tier) >= tierIndex(minTier)
 
-  const currentBadgeConfig = badgesConfig[currentBadge]
-  const pointsInCurrentTier = points - currentBadgeConfig.pointsMin
-  const pointsNeededForNext = nextBadge.pointsMin - currentBadgeConfig.pointsMin
+/** Palier suivant, ou `null` au palier le plus haut. */
+export const getNextLoyaltyTier = (tier: LoyaltyTier): LoyaltyTierDefinition | null =>
+  loyaltyTiers[tierIndex(tier) + 1] ?? null
 
-  return Math.min(100, Math.round((pointsInCurrentTier / pointsNeededForNext) * 100))
+/** Progression (0-100) vers le palier suivant ; 100 au palier le plus haut. */
+export const getLoyaltyTierProgress = (points: number): number => {
+  const current = getLoyaltyTierDefinition(getLoyaltyTier(points))
+  const next = getNextLoyaltyTier(current.tier)
+  if (!next) return 100
+  const progress = ((points - current.minPoints) / (next.minPoints - current.minPoints)) * 100
+  return Math.min(100, Math.max(0, Math.round(progress)))
 }
 
-export const getPointsToNextBadge = (points: number, currentBadge: BadgeNiveau): number => {
-  const nextBadge = getNextBadge(currentBadge)
-  if (!nextBadge) return 0
-  return Math.max(0, nextBadge.pointsMin - points)
+/** Points manquants pour atteindre le palier suivant (0 au palier le plus haut). */
+export const getPointsToNextTier = (points: number): number => {
+  const next = getNextLoyaltyTier(getLoyaltyTier(points))
+  return next ? Math.max(0, next.minPoints - points) : 0
 }
+
+// ─── Règles de gain ────────────────────────────────────────────────────────────
+
+/** Libellés et icônes : `loyaltyTransactionSourceConfig`. */
+export const loyaltyEarningRules: LoyaltyEarningRule[] = [
+  { source: 'JOB_OFFER_PUBLISHED', points: 10 },
+  { source: 'INTERNSHIP_OFFER_PUBLISHED', points: 10 },
+  { source: 'HIRE_CONFIRMED', points: 50 },
+  { source: 'PROFILE_VIEWED', points: 1 },
+  { source: 'APPLICATION_ANSWERED', points: 5 },
+  { source: 'EVENT_ATTENDED', points: 20 },
+]
+
+// ─── Compte et historique ──────────────────────────────────────────────────────
+
+/** Compte de fidélité de l'entreprise connectée — solde unique : 450 gagnés − 165 dépensés. */
+export const currentLoyaltyAccount: LoyaltyAccount = {
+  id: 'f1000000-0000-4000-8000-000000000001',
+  companyId: currentCompany.id,
+  pointsBalance: 285,
+  totalPointsEarned: 450,
+  totalPointsSpent: 165,
+  createdAt: '2020-01-15T09:00:00.000Z',
+  updatedAt: '2024-01-20T10:00:00.000Z',
+}
+
+const loyaltyAccountsMock: LoyaltyAccount[] = [currentLoyaltyAccount]
+
+/** Compte de fidélité d'une entreprise, ou `null` si elle n'en a pas encore. */
+export const findLoyaltyAccountByCompanyId = (companyId: string): LoyaltyAccount | null =>
+  loyaltyAccountsMock.find(a => a.companyId === companyId) ?? null
+
+const accountId = currentLoyaltyAccount.id
+
+export const loyaltyTransactionsMock: LoyaltyTransaction[] = [
+  {
+    id: 'f2000000-0000-4000-8000-000000000001',
+    loyaltyAccountId: accountId,
+    type: 'EARN',
+    source: 'HIRE_CONFIRMED',
+    points: 50,
+    description: 'Recrutement confirmé - Jean Kouassi',
+    createdAt: '2024-01-20T10:00:00.000Z',
+  },
+  {
+    id: 'f2000000-0000-4000-8000-000000000002',
+    loyaltyAccountId: accountId,
+    type: 'EARN',
+    source: 'JOB_OFFER_PUBLISHED',
+    points: 10,
+    description: 'Publication offre - Développeur Full Stack',
+    createdAt: '2024-01-18T10:00:00.000Z',
+  },
+  {
+    id: 'f2000000-0000-4000-8000-000000000003',
+    loyaltyAccountId: accountId,
+    type: 'REDEEM',
+    source: 'REWARD_REDEEMED',
+    points: 50,
+    description: 'Mise en avant offre pendant 7 jours',
+    referenceId: 'f3000000-0000-4000-8000-000000000001',
+    createdAt: '2024-01-15T10:00:00.000Z',
+  },
+  {
+    id: 'f2000000-0000-4000-8000-000000000004',
+    loyaltyAccountId: accountId,
+    type: 'EARN',
+    source: 'APPLICATION_ANSWERED',
+    points: 5,
+    description: 'Réponse candidature - Marie Koné',
+    createdAt: '2024-01-12T10:00:00.000Z',
+  },
+  {
+    id: 'f2000000-0000-4000-8000-000000000005',
+    loyaltyAccountId: accountId,
+    type: 'EARN',
+    source: 'EVENT_ATTENDED',
+    points: 20,
+    description: 'Participation - Forum Emploi IT 2024',
+    createdAt: '2024-01-10T10:00:00.000Z',
+  },
+  {
+    id: 'f2000000-0000-4000-8000-000000000006',
+    loyaltyAccountId: accountId,
+    type: 'EARN',
+    source: 'PROFILE_VIEWED',
+    points: 1,
+    description: 'Consultation profil - Aminata Diallo',
+    createdAt: '2024-01-08T11:00:00.000Z',
+  },
+  {
+    id: 'f2000000-0000-4000-8000-000000000007',
+    loyaltyAccountId: accountId,
+    type: 'EARN',
+    source: 'PROFILE_VIEWED',
+    points: 1,
+    description: 'Consultation profil - Paul Mensah',
+    createdAt: '2024-01-08T10:00:00.000Z',
+  },
+  {
+    id: 'f2000000-0000-4000-8000-000000000008',
+    loyaltyAccountId: accountId,
+    type: 'REDEEM',
+    source: 'REWARD_REDEEMED',
+    points: 100,
+    description: 'Accès premium CV pendant 1 mois',
+    createdAt: '2024-01-05T10:00:00.000Z',
+  },
+  {
+    id: 'f2000000-0000-4000-8000-000000000009',
+    loyaltyAccountId: accountId,
+    type: 'EARN',
+    source: 'INTERNSHIP_OFFER_PUBLISHED',
+    points: 10,
+    description: 'Publication stage - Stage Data Science',
+    createdAt: '2024-01-03T10:00:00.000Z',
+  },
+  {
+    id: 'f2000000-0000-4000-8000-000000000010',
+    loyaltyAccountId: accountId,
+    type: 'EARN',
+    source: 'APPLICATION_ANSWERED',
+    points: 5,
+    description: 'Réponse candidature - Ibrahim Traoré',
+    createdAt: '2024-01-02T10:00:00.000Z',
+  },
+  {
+    id: 'f2000000-0000-4000-8000-000000000011',
+    loyaltyAccountId: accountId,
+    type: 'EARN',
+    source: 'HIRE_CONFIRMED',
+    points: 50,
+    description: 'Recrutement confirmé - Fatou Sylla',
+    createdAt: '2023-12-28T10:00:00.000Z',
+  },
+  {
+    id: 'f2000000-0000-4000-8000-000000000012',
+    loyaltyAccountId: accountId,
+    type: 'REDEEM',
+    source: 'REWARD_REDEEMED',
+    points: 15,
+    description: 'Badge entreprise premium',
+    createdAt: '2023-12-20T10:00:00.000Z',
+  },
+]

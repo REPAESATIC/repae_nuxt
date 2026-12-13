@@ -1,26 +1,28 @@
 <script setup lang="ts">
-import type { BadgeNiveau } from '~/data/espace-entreprises/fidelite'
 import {
-  badgesConfig,
-  getNextBadge,
-  getProgressToNextBadge,
-  getPointsToNextBadge
+  LOYALTY_TIERS,
+  getLoyaltyTier,
+  getLoyaltyTierDefinition,
+  getLoyaltyTierProgress,
+  getNextLoyaltyTier,
+  getPointsToNextTier,
+  isTierAtLeast,
 } from '~/data/espace-entreprises/fidelite'
+import { loyaltyTierConfig } from '~/utils/loyalty-labels'
 
 const props = defineProps<{
-  currentBadge: BadgeNiveau
   points: number
 }>()
 
-const nextBadge = computed(() => getNextBadge(props.currentBadge))
-const progress = computed(() => getProgressToNextBadge(props.points, props.currentBadge))
-const pointsNeeded = computed(() => getPointsToNextBadge(props.points, props.currentBadge))
-const currentBadgeConfig = computed(() => badgesConfig[props.currentBadge])
+// Palier déduit du solde de points
+const currentTier = computed(() => getLoyaltyTier(props.points))
+const currentTierDisplay = computed(() => loyaltyTierConfig[currentTier.value])
+const nextTier = computed(() => getNextLoyaltyTier(currentTier.value))
+const nextTierDisplay = computed(() => (nextTier.value ? loyaltyTierConfig[nextTier.value.tier] : null))
+const progress = computed(() => getLoyaltyTierProgress(props.points))
+const pointsNeeded = computed(() => getPointsToNextTier(props.points))
 
-const isMaxLevel = computed(() => props.currentBadge === 'platinum')
-
-// Badge order for display
-const badgeOrder: BadgeNiveau[] = ['bronze', 'silver', 'gold', 'platinum']
+const isMaxLevel = computed(() => !nextTier.value)
 </script>
 
 <template>
@@ -39,7 +41,7 @@ const badgeOrder: BadgeNiveau[] = ['bronze', 'silver', 'gold', 'platinum']
         Niveau maximum atteint !
       </h3>
       <p class="text-repae-gray-500 dark:text-repae-gray-400">
-        Felicitations ! Vous beneficiez de tous les avantages du programme.
+        Félicitations ! Vous bénéficiez de tous les avantages du programme.
       </p>
     </div>
 
@@ -52,18 +54,18 @@ const badgeOrder: BadgeNiveau[] = ['bronze', 'silver', 'gold', 'platinum']
           <div
             :class="[
               'w-14 h-14 rounded-full flex items-center justify-center',
-              currentBadgeConfig.bgColor
+              currentTierDisplay.bgColor
             ]"
           >
             <font-awesome-icon
-              :icon="currentBadgeConfig.icon"
-              :class="['text-2xl', currentBadgeConfig.textColor]"
+              :icon="currentTierDisplay.icon"
+              :class="['text-2xl', currentTierDisplay.textColor]"
             />
           </div>
           <div>
             <p class="text-xs text-repae-gray-400">Actuel</p>
-            <p :class="['font-semibold', currentBadgeConfig.textColor]">
-              {{ currentBadgeConfig.nom }}
+            <p :class="['font-semibold', currentTierDisplay.textColor]">
+              {{ currentTierDisplay.label }}
             </p>
           </div>
         </div>
@@ -75,22 +77,22 @@ const badgeOrder: BadgeNiveau[] = ['bronze', 'silver', 'gold', 'platinum']
         />
 
         <!-- Next badge -->
-        <div v-if="nextBadge" class="flex items-center gap-3">
+        <div v-if="nextTierDisplay" class="flex items-center gap-3">
           <div>
             <p class="text-xs text-repae-gray-400 text-right">Prochain</p>
-            <p :class="['font-semibold', nextBadge.textColor]">
-              {{ nextBadge.nom }}
+            <p :class="['font-semibold', nextTierDisplay.textColor]">
+              {{ nextTierDisplay.label }}
             </p>
           </div>
           <div
             :class="[
               'w-14 h-14 rounded-full flex items-center justify-center',
-              nextBadge.bgColor
+              nextTierDisplay.bgColor
             ]"
           >
             <font-awesome-icon
-              :icon="nextBadge.icon"
-              :class="['text-2xl', nextBadge.textColor]"
+              :icon="nextTierDisplay.icon"
+              :class="['text-2xl', nextTierDisplay.textColor]"
             />
           </div>
         </div>
@@ -100,7 +102,7 @@ const badgeOrder: BadgeNiveau[] = ['bronze', 'silver', 'gold', 'platinum']
       <div class="mb-4">
         <div class="flex justify-between text-sm mb-2">
           <span class="text-repae-gray-500 dark:text-repae-gray-400">
-            {{ progress }}% complete
+            {{ progress }} % complété
           </span>
           <span class="text-emerald-600 dark:text-emerald-400 font-medium">
             {{ pointsNeeded }} points restants
@@ -115,18 +117,18 @@ const badgeOrder: BadgeNiveau[] = ['bronze', 'silver', 'gold', 'platinum']
       </div>
 
       <!-- Next badge advantages preview -->
-      <div v-if="nextBadge" class="p-4 bg-gray-50 dark:bg-repae-gray-900 rounded-xl">
+      <div v-if="nextTier && nextTierDisplay" class="p-4 bg-gray-50 dark:bg-repae-gray-900 rounded-xl">
         <p class="text-sm font-medium text-repae-gray-700 dark:text-repae-gray-300 mb-3">
-          Avantages a debloquer avec {{ nextBadge.nom }} :
+          Avantages à débloquer avec {{ nextTierDisplay.label }} :
         </p>
         <ul class="space-y-2">
           <li
-            v-for="(avantage, index) in nextBadge.avantages.slice(-2)"
+            v-for="(perk, index) in nextTier.perks.slice(-2)"
             :key="index"
             class="flex items-start gap-2 text-sm text-repae-gray-600 dark:text-repae-gray-400"
           >
             <font-awesome-icon icon="fa-solid fa-gift" class="text-purple-500 mt-0.5 text-xs" />
-            {{ avantage }}
+            {{ perk }}
           </li>
         </ul>
       </div>
@@ -139,35 +141,35 @@ const badgeOrder: BadgeNiveau[] = ['bronze', 'silver', 'gold', 'platinum']
       </p>
       <div class="flex items-center justify-between">
         <div
-          v-for="(badge, index) in badgeOrder"
-          :key="badge"
+          v-for="tier in LOYALTY_TIERS"
+          :key="tier"
           class="flex flex-col items-center"
         >
           <div
             :class="[
               'w-12 h-12 rounded-full flex items-center justify-center transition-all',
-              badgesConfig[badge].bgColor,
-              badge === currentBadge ? 'ring-2 ring-emerald-500 ring-offset-2 dark:ring-offset-repae-gray-800' : '',
-              badgeOrder.indexOf(badge) <= badgeOrder.indexOf(currentBadge) ? 'opacity-100' : 'opacity-40'
+              loyaltyTierConfig[tier].bgColor,
+              tier === currentTier ? 'ring-2 ring-emerald-500 ring-offset-2 dark:ring-offset-repae-gray-800' : '',
+              isTierAtLeast(currentTier, tier) ? 'opacity-100' : 'opacity-40'
             ]"
           >
             <font-awesome-icon
-              :icon="badgesConfig[badge].icon"
-              :class="['text-lg', badgesConfig[badge].textColor]"
+              :icon="loyaltyTierConfig[tier].icon"
+              :class="['text-lg', loyaltyTierConfig[tier].textColor]"
             />
           </div>
           <p
             :class="[
               'text-xs mt-2 font-medium',
-              badge === currentBadge
+              tier === currentTier
                 ? 'text-emerald-600 dark:text-emerald-400'
                 : 'text-repae-gray-400'
             ]"
           >
-            {{ badgesConfig[badge].nom }}
+            {{ loyaltyTierConfig[tier].label }}
           </p>
           <p class="text-xs text-repae-gray-400">
-            {{ badgesConfig[badge].pointsMin }}+
+            {{ getLoyaltyTierDefinition(tier).minPoints }}+
           </p>
         </div>
       </div>

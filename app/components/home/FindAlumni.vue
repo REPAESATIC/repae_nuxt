@@ -4,6 +4,7 @@ import World from '@svg-maps/world'
 const {
   alumniData,
   loading: loadingMap,
+  isIndicative,
   mainCountry,
   totalAlumni,
   loadMapData,
@@ -234,6 +235,17 @@ const selectCountryFromList = (data) => {
             <template v-else>{{ totalAlumni }}+ alumni dans {{ countriesWithAlumni.length }} pays</template>
           </span>
         </div>
+      </div>
+
+      <!-- Données de repli : jamais présentées comme réelles -->
+      <div v-if="!loadingMap && isIndicative" class="flex justify-center mb-6">
+        <span
+          class="inline-flex items-center gap-2 rounded-lg border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-900/20 px-3 py-1.5 text-xs sm:text-sm font-semibold font-brand text-amber-700 dark:text-amber-400"
+          role="note"
+        >
+          <font-awesome-icon icon="fa-solid fa-circle-info" />
+          Données indicatives : la répartition réelle est visible une fois connecté à l'Espace IT.
+        </span>
       </div>
 
       <!-- Map and Card Container -->

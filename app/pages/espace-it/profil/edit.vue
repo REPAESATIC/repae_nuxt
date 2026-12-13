@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AlumniItem, CountryItem } from '@/composables/useIdentityApi'
+import { getCurrentJob } from '~/utils/profile'
 
 definePageMeta({
   layout: 'espace-it'
@@ -10,32 +11,32 @@ useSeoMeta({
 })
 
 const { fetchMyAlumni, updateMyAlumni, fetchCountries, fetchWorkExperiences } = useIdentityApi()
-const { workExperienceToExperience } = useProfileAdapter()
 
 const isLoading = ref(true)
 const error = ref<string | null>(null)
 const alumniRaw = ref<AlumniItem | null>(null)
 
 // Données de formulaire — initialisées après chargement
+// (noms de champs de `AlumniItem`, voir ProfileEditForm.vue)
 const formData = reactive({
-  prenom: '',
-  nom: '',
+  firstName: '',
+  lastName: '',
   email: '',
-  telephone: '',
-  photo_url: '',
-  cover_url: '',
-  poste_actuel: '',
-  entreprise_actuelle: '',
+  phoneNumber: '',
+  photoUrl: '',
+  coverPicUrl: '',
+  currentPosition: '',
+  currentCompany: '',
   countryId: '',
-  ville: '',
-  adresse: '',
-  disponibilite: 'en_poste' as 'disponible' | 'en_poste' | 'ouvert_opportunites',
-  biographie: '',
-  diplome: '',
-  site_web: '',
-  linkedin_url: '',
-  twitter_url: '',
-  github_url: '',
+  city: '',
+  address: '',
+  isOpenToMentoring: false,
+  bio: '',
+  degree: '',
+  portfolioUrl: '',
+  linkedinUrl: '',
+  xUrl: '',
+  githubUrl: '',
 })
 
 // Liste des pays depuis l'API (avec ID pour le mapping)
@@ -56,23 +57,23 @@ const loadProfile = async () => {
     countriesList.value = countriesResult.data.map((c) => ({ id: c.id, name: c.name }))
 
     // Remplir le formulaire avec les données du profil
-    formData.prenom = alumni.firstName
-    formData.nom = alumni.lastName
+    formData.firstName = alumni.firstName
+    formData.lastName = alumni.lastName
     formData.email = alumni.email || ''
-    formData.telephone = alumni.phoneNumber || ''
-    formData.photo_url = alumni.photoUrl || ''
-    formData.cover_url = alumni.coverPicUrl || ''
-    formData.diplome = alumni.degree || ''
-    formData.ville = alumni.city || ''
-    formData.adresse = alumni.address || ''
-    formData.disponibilite = alumni.isOpenToMentoring ? 'ouvert_opportunites' : 'en_poste'
-    formData.biographie = alumni.bio || ''
-    formData.site_web = alumni.portfolioUrl || ''
-    formData.linkedin_url = alumni.linkedinUrl || ''
-    formData.twitter_url = alumni.xUrl || ''
-    formData.github_url = alumni.githubUrl || ''
+    formData.phoneNumber = alumni.phoneNumber || ''
+    formData.photoUrl = alumni.photoUrl || ''
+    formData.coverPicUrl = alumni.coverPicUrl || ''
+    formData.degree = alumni.degree || ''
+    formData.city = alumni.city || ''
+    formData.address = alumni.address || ''
+    formData.isOpenToMentoring = alumni.isOpenToMentoring
+    formData.bio = alumni.bio || ''
+    formData.portfolioUrl = alumni.portfolioUrl || ''
+    formData.linkedinUrl = alumni.linkedinUrl || ''
+    formData.xUrl = alumni.xUrl || ''
+    formData.githubUrl = alumni.githubUrl || ''
 
-    // Résoudre le countryId depuis le nom du pays
+    // Résoudre le countryId depuis le nom du pays (`AlumniDto` n'expose que le nom)
     if (alumni.country) {
       const match = countriesList.value.find(c => c.name === alumni.country)
       formData.countryId = match?.id || ''
@@ -80,12 +81,10 @@ const loadProfile = async () => {
 
     // Récupérer le poste actuel depuis les expériences
     try {
-      const workExps = await fetchWorkExperiences(alumni.id)
-      const mappedExps = workExps.map(workExperienceToExperience)
-      const currentJob = mappedExps.find(e => e.en_cours)
+      const currentJob = getCurrentJob(await fetchWorkExperiences(alumni.id))
       if (currentJob) {
-        formData.poste_actuel = currentJob.poste
-        formData.entreprise_actuelle = currentJob.entreprise
+        formData.currentPosition = currentJob.position
+        formData.currentCompany = currentJob.companyName
       }
     } catch {
       // Pas critique si les expériences échouent
@@ -134,18 +133,18 @@ const handleSubmit = async () => {
     if (hasFiles) {
       // Envoi en multipart/form-data (avec fichiers)
       const fd = new FormData()
-      fd.append('firstName', formData.prenom)
-      fd.append('lastName', formData.nom)
-      if (formData.telephone) fd.append('phoneNumber', formData.telephone)
-      if (formData.ville) fd.append('city', formData.ville)
-      if (formData.adresse) fd.append('address', formData.adresse)
-      if (formData.biographie) fd.append('bio', formData.biographie)
-      if (formData.diplome) fd.append('degree', formData.diplome)
-      if (formData.site_web) fd.append('portfolioUrl', formData.site_web)
-      if (formData.github_url) fd.append('githubUrl', formData.github_url)
-      if (formData.linkedin_url) fd.append('linkedinUrl', formData.linkedin_url)
-      if (formData.twitter_url) fd.append('xUrl', formData.twitter_url)
-      fd.append('isOpenToMentoring', String(formData.disponibilite === 'ouvert_opportunites'))
+      fd.append('firstName', formData.firstName)
+      fd.append('lastName', formData.lastName)
+      if (formData.phoneNumber) fd.append('phoneNumber', formData.phoneNumber)
+      if (formData.city) fd.append('city', formData.city)
+      if (formData.address) fd.append('address', formData.address)
+      if (formData.bio) fd.append('bio', formData.bio)
+      if (formData.degree) fd.append('degree', formData.degree)
+      if (formData.portfolioUrl) fd.append('portfolioUrl', formData.portfolioUrl)
+      if (formData.githubUrl) fd.append('githubUrl', formData.githubUrl)
+      if (formData.linkedinUrl) fd.append('linkedinUrl', formData.linkedinUrl)
+      if (formData.xUrl) fd.append('xUrl', formData.xUrl)
+      fd.append('isOpenToMentoring', String(formData.isOpenToMentoring))
       if (formData.countryId) fd.append('countryId', formData.countryId)
 
       // Fichiers images
@@ -156,20 +155,20 @@ const handleSubmit = async () => {
     } else {
       // Envoi JSON classique (sans fichiers)
       await updateMyAlumni({
-        firstName: formData.prenom,
-        lastName: formData.nom,
-        phoneNumber: formData.telephone || undefined,
-        city: formData.ville || undefined,
-        address: formData.adresse || undefined,
-        bio: formData.biographie || undefined,
-        degree: formData.diplome || undefined,
-        photoUrl: formData.photo_url || undefined,
-        coverPicUrl: formData.cover_url || undefined,
-        portfolioUrl: formData.site_web || undefined,
-        githubUrl: formData.github_url || undefined,
-        linkedinUrl: formData.linkedin_url || undefined,
-        xUrl: formData.twitter_url || undefined,
-        isOpenToMentoring: formData.disponibilite === 'ouvert_opportunites',
+        firstName: formData.firstName,
+        lastName: formData.lastName,
+        phoneNumber: formData.phoneNumber || undefined,
+        city: formData.city || undefined,
+        address: formData.address || undefined,
+        bio: formData.bio || undefined,
+        degree: formData.degree || undefined,
+        photoUrl: formData.photoUrl || undefined,
+        coverPicUrl: formData.coverPicUrl || undefined,
+        portfolioUrl: formData.portfolioUrl || undefined,
+        githubUrl: formData.githubUrl || undefined,
+        linkedinUrl: formData.linkedinUrl || undefined,
+        xUrl: formData.xUrl || undefined,
+        isOpenToMentoring: formData.isOpenToMentoring,
         countryId: formData.countryId || undefined,
       })
     }

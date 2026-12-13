@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { adminQuickActions } from '~/data/admin/dashboard'
+import { adminQuickActions, adminUserRoleLabels } from '~/data/admin/dashboard'
 import type { AdminDashboardStat, AdminActivityItem } from '~/data/admin/dashboard'
 import type { UserItem } from '~/composables/useIdentityApi'
 import type { NewsItem } from '~/composables/useNewsApi'
@@ -32,14 +32,14 @@ const entreprisesCount = ref(0) // Pas d'API backend pour les entreprises
 
 const recentActivity = ref<AdminActivityItem[]>([])
 
-// ─── Construction du fil d'activite a partir des donnees reelles ─────────────
+// ─── Construction du fil d'activité à partir des données réelles ─────────────
 
 const buildActivityFromUsers = (users: UserItem[]): AdminActivityItem[] => {
   return users.map(user => ({
     id: `user-${user.id}`,
     type: 'inscription' as const,
     title: 'Nouvelle inscription',
-    description: `${user.email} a cree un compte (${user.role})`,
+    description: `${user.email} a créé un compte (${adminUserRoleLabels[user.role]})`,
     date: user.createdAt,
     icon: 'fa-solid fa-user-plus',
     color: 'bg-green-100 dark:bg-green-500/20 text-green-600 dark:text-green-400',
@@ -50,7 +50,7 @@ const buildActivityFromNews = (news: NewsItem[]): AdminActivityItem[] => {
   return news.map(item => ({
     id: `news-${item.id}`,
     type: 'actualite' as const,
-    title: item.status === 'PUBLISHED' ? 'Actualite publiee' : 'Actualite creee',
+    title: item.status === 'PUBLISHED' ? 'Actualité publiée' : 'Actualité créée',
     description: item.title,
     date: item.publishedAt || item.createdAt,
     icon: 'fa-solid fa-bullhorn',
@@ -62,7 +62,7 @@ const buildActivityFromEvents = (events: EventItem[]): AdminActivityItem[] => {
   return events.map(item => ({
     id: `event-${item.id}`,
     type: 'evenement' as const,
-    title: 'Evenement planifie',
+    title: 'Événement planifié',
     description: item.title,
     date: item.createdAt,
     icon: 'fa-solid fa-calendar-alt',
@@ -70,7 +70,7 @@ const buildActivityFromEvents = (events: EventItem[]): AdminActivityItem[] => {
   }))
 }
 
-// ─── Chargement des donnees ──────────────────────────────────────────────────
+// ─── Chargement des données ──────────────────────────────────────────────────
 
 const loadDashboardData = async () => {
   loading.value = true
@@ -83,18 +83,19 @@ const loadDashboardData = async () => {
       eventsResult,
       recentUsersResult,
       recentNewsResult,
-      recentEventsResult,
     ] = await Promise.all([
       // Compteurs
       fetchAlumniList({ limit: 1 }),
       fetchAlumniList({ isVerified: false, limit: 1 }),
       fetchUsers({ limit: 1 }),
       fetchNewsList({ status: 'PUBLISHED', limit: 1 }),
-      fetchEventsList({ limit: 1 }),
-      // Donnees recentes pour le fil d'activite
-      fetchUsers({ limit: 3 }),            // Tries par createdAt DESC cote backend
-      fetchNewsList({ limit: 3 }),          // Tries par createdAt DESC cote backend
-      fetchEventsList({ limit: 3 }),        // Tries par eventDate ASC cote backend
+      // Le backend trie les événements par eventDate ASC (les plus anciens d'abord) :
+      // on charge une page large pour retrouver côté client les derniers créés.
+      // Au-delà de 100 événements, les plus récents peuvent échapper au fil d'activité.
+      fetchEventsList({ limit: 100 }),
+      // Données récentes pour le fil d'activité
+      fetchUsers({ limit: 3 }),            // Triés par createdAt DESC côté backend
+      fetchNewsList({ limit: 3 }),          // Triés par createdAt DESC côté backend
     ])
 
     alumniCount.value = alumniResult.total
@@ -103,16 +104,20 @@ const loadDashboardData = async () => {
     newsCount.value = newsResult.total
     eventsCount.value = eventsResult.total
 
-    // Fusionner et trier par date decroissante
+    const recentEvents = [...eventsResult.data]
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 3)
+
+    // Fusionner et trier par date décroissante
     const allActivity = [
       ...buildActivityFromUsers(recentUsersResult.data),
       ...buildActivityFromNews(recentNewsResult.data),
-      ...buildActivityFromEvents(recentEventsResult.data),
+      ...buildActivityFromEvents(recentEvents),
     ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
 
     recentActivity.value = allActivity.slice(0, 6)
   } catch {
-    // Affichage gracieux avec des valeurs a 0 si les APIs sont indisponibles
+    // Affichage dégradé avec des valeurs à 0 si les API sont indisponibles
   } finally {
     loading.value = false
   }
@@ -173,7 +178,7 @@ const stats = computed<AdminDashboardStat[]>(() => [
   },
 ])
 
-// ─── Donnees vue d'ensemble ──────────────────────────────────────────────────
+// ─── Données de la vue d'ensemble ────────────────────────────────────────────
 
 const overviewItems = computed(() => [
   { label: 'Alumni', value: alumniCount.value, icon: 'fa-solid fa-user-graduate', color: 'text-repae-blue-500', href: '/admin/alumni' },
@@ -248,7 +253,7 @@ onMounted(() => {
 
     <!-- Grille a deux colonnes -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <!-- Activite recente -->
+      <!-- Activité récente -->
       <div class="bg-white dark:bg-repae-gray-800 rounded-xl border border-gray-200 dark:border-repae-gray-700 p-6">
         <div class="flex items-center justify-between mb-4">
           <h2 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white">

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { Competence } from '@/data/espace-it/competences'
-import { niveauConfig } from '@/data/espace-it/competences'
-import type { SkillCatalogItem } from '@/composables/useIdentityApi'
+import type { AlumniSkillItem, SkillCatalogItem, SkillLevel } from '@/composables/useIdentityApi'
+import { skillLevelConfig, SKILL_LEVELS } from '~/utils/labels'
 
 const props = defineProps<{
-  competences: Competence[]
+  /** `AlumniItem.skills` */
+  skills: AlumniSkillItem[]
   alumniId: string
 }>()
 
@@ -13,7 +13,6 @@ const emit = defineEmits<{
 }>()
 
 const { fetchSkillsCatalog, createSkill, addAlumniSkill, updateAlumniSkill, deleteAlumniSkill } = useIdentityApi()
-const { niveauFrToApi, levelMap } = useProfileAdapter()
 const toast = useToast()
 
 const searchQuery = ref('')
@@ -24,14 +23,7 @@ const deletingId = ref<string | null>(null)
 const updatingId = ref<string | null>(null)
 const showSearch = ref(false)
 const selectedSkill = ref<SkillCatalogItem | null>(null)
-const selectedLevel = ref<string>('INTERMEDIATE')
-
-const levelOptions = [
-  { value: 'BEGINNER', label: 'Débutant' },
-  { value: 'INTERMEDIATE', label: 'Intermédiaire' },
-  { value: 'ADVANCED', label: 'Avancé' },
-  { value: 'EXPERT', label: 'Expert' },
-]
+const selectedLevel = ref<SkillLevel>('INTERMEDIATE')
 
 // Charger le catalogue au montage
 onMounted(async () => {
@@ -52,7 +44,7 @@ const suggestions = computed(() => {
   return skillsCatalog.value
     .filter(s =>
       s.name.toLowerCase().includes(query) &&
-      !props.competences.some(c => c.nom === s.name)
+      !props.skills.some(c => c.name === s.name)
     )
     .slice(0, 8)
 })
@@ -118,13 +110,12 @@ const handleAdd = async () => {
   }
 }
 
-const handleUpdateLevel = async (competence: Competence, newNiveauFr: string) => {
-  updatingId.value = competence.id
+const handleUpdateLevel = async (skill: AlumniSkillItem, newLevel: string) => {
+  if (!SKILL_LEVELS.includes(newLevel as SkillLevel)) return
+  updatingId.value = skill.id
 
   try {
-    const apiLevel = niveauFrToApi[newNiveauFr]
-    if (!apiLevel) return
-    await updateAlumniSkill(props.alumniId, competence.id, apiLevel)
+    await updateAlumniSkill(props.alumniId, skill.id, newLevel as SkillLevel)
     toast.success('Niveau mis à jour')
     emit('saved')
   } catch {
@@ -134,12 +125,12 @@ const handleUpdateLevel = async (competence: Competence, newNiveauFr: string) =>
   }
 }
 
-const handleDelete = async (competence: Competence) => {
-  if (!confirm(`Supprimer la compétence "${competence.nom}" ?`)) return
-  deletingId.value = competence.id
+const handleDelete = async (skill: AlumniSkillItem) => {
+  if (!confirm(`Supprimer la compétence "${skill.name}" ?`)) return
+  deletingId.value = skill.id
 
   try {
-    await deleteAlumniSkill(props.alumniId, competence.id)
+    await deleteAlumniSkill(props.alumniId, skill.id)
     toast.success('Compétence supprimée')
     emit('saved')
   } catch {
@@ -153,29 +144,28 @@ const handleDelete = async (competence: Competence) => {
 <template>
   <div class="space-y-4">
     <!-- Liste des compétences existantes -->
-    <div v-if="competences.length > 0" class="space-y-2">
+    <div v-if="skills.length > 0" class="space-y-2">
       <div
-        v-for="comp in competences"
+        v-for="comp in skills"
         :key="comp.id"
         class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-repae-gray-700/50 rounded-xl"
       >
         <div class="flex-1 min-w-0">
           <span class="font-medium font-brand text-sm text-repae-gray-900 dark:text-white">
-            {{ comp.nom }}
+            {{ comp.name }}
           </span>
         </div>
 
         <!-- Select niveau inline -->
         <select
-          :value="comp.niveau"
+          :value="comp.level"
           :disabled="updatingId === comp.id"
           class="px-2 py-1 text-xs rounded-lg border border-gray-300 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-800 text-repae-gray-700 dark:text-repae-gray-300 focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent outline-none cursor-pointer"
           @change="handleUpdateLevel(comp, ($event.target as HTMLSelectElement).value)"
         >
-          <option value="debutant">Débutant</option>
-          <option value="intermediaire">Intermédiaire</option>
-          <option value="avance">Avancé</option>
-          <option value="expert">Expert</option>
+          <option v-for="level in SKILL_LEVELS" :key="level" :value="level">
+            {{ skillLevelConfig[level].label }}
+          </option>
         </select>
 
         <!-- Supprimer -->
@@ -307,11 +297,11 @@ const handleDelete = async (competence: Competence) => {
                 class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent outline-none cursor-pointer"
               >
                 <option
-                  v-for="opt in levelOptions"
-                  :key="opt.value"
-                  :value="opt.value"
+                  v-for="level in SKILL_LEVELS"
+                  :key="level"
+                  :value="level"
                 >
-                  {{ opt.label }}
+                  {{ skillLevelConfig[level].label }}
                 </option>
               </select>
             </div>

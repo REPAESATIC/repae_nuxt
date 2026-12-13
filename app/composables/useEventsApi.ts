@@ -1,5 +1,7 @@
 // Composable pour les appels API Events (CRUD) vers content-services
 
+import type { PublicationStatus } from '~/composables/useNewsApi'
+
 export interface EventLocation {
   type: 'PHYSICAL' | 'ONLINE'
   locationName?: string
@@ -11,7 +13,13 @@ export interface EventItem {
   title: string
   description: string
   eventDate: string
-  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' | 'FINISHED'
+  /** Date de fin (ISO 8601). content-services renvoie `null` quand elle n'est pas renseignée. */
+  eventEndDate?: string | null
+  status: PublicationStatus
+  /**
+   * Lecture seule : aucun DTO de création ou de modification de content-services
+   * n'accepte `isFeatured`, il n'est donc pas modifiable depuis l'interface.
+   */
   isFeatured: boolean
   location: EventLocation
   imageUrl?: string
@@ -31,11 +39,12 @@ export interface CreateEventPayload {
   title: string
   description: string
   eventDate: string
+  eventEndDate?: string | null
   categoryId: string
   locationType: 'PHYSICAL' | 'ONLINE'
   locationName?: string
   accessUrl?: string
-  status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
+  status?: PublicationStatus
   image?: File | null
 }
 
@@ -43,11 +52,12 @@ export interface UpdateEventPayload {
   title?: string
   description?: string
   eventDate?: string
+  eventEndDate?: string | null
   categoryId?: string
   locationType?: 'PHYSICAL' | 'ONLINE'
   locationName?: string
   accessUrl?: string
-  status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
+  status?: PublicationStatus
   image?: File | null
 }
 
@@ -61,7 +71,7 @@ export function useEventsApi() {
   const fetchEventsList = async (params?: {
     search?: string
     categoryId?: string
-    status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' | 'FINISHED'
+    status?: PublicationStatus
     page?: number
     limit?: number
   }): Promise<PaginatedEvents> => {
@@ -85,6 +95,7 @@ export function useEventsApi() {
     formData.append('title', payload.title)
     formData.append('description', payload.description)
     formData.append('eventDate', payload.eventDate)
+    if (payload.eventEndDate) formData.append('eventEndDate', payload.eventEndDate)
     formData.append('categoryId', payload.categoryId)
     formData.append('locationType', payload.locationType)
     if (payload.locationName) formData.append('locationName', payload.locationName)
@@ -104,6 +115,8 @@ export function useEventsApi() {
     if (payload.title !== undefined) formData.append('title', payload.title)
     if (payload.description !== undefined) formData.append('description', payload.description)
     if (payload.eventDate !== undefined) formData.append('eventDate', payload.eventDate)
+    // `null` (effacement) n'est pas transmissible en multipart : seule une date est envoyée.
+    if (payload.eventEndDate) formData.append('eventEndDate', payload.eventEndDate)
     if (payload.categoryId !== undefined) formData.append('categoryId', payload.categoryId)
     if (payload.locationType !== undefined) formData.append('locationType', payload.locationType)
     if (payload.locationName !== undefined) formData.append('locationName', payload.locationName)

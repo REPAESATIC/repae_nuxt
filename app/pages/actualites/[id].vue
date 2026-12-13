@@ -74,10 +74,15 @@ const getCategoryName = (categoryId: string) => {
   return categories.value.find(c => c.id === categoryId)?.name || ''
 }
 
-const getCategoryColor = (categoryId: string) => {
+// Couleurs de catégorie = paire WCAG AA saisie dans l'admin (texte `hexColor` sur fond `bgHexColor`).
+// Données dynamiques : elles passent par `:style` (une classe `bg-[${hex}]` construite à
+// l'exécution n'est jamais compilée par Tailwind).
+const getCategoryBadge = (categoryId: string) => {
   const cat = categories.value.find(c => c.id === categoryId)
-  if (!cat) return { text: 'text-repae-blue-500', bg: 'bg-repae-blue-500/10' }
-  return { text: `text-[${cat.hexColor}]`, bg: `bg-[${cat.bgHexColor}]/10` }
+  if (!cat?.hexColor) {
+    return { class: 'bg-repae-blue-500/10 text-repae-blue-500 dark:text-repae-blue-400', style: undefined }
+  }
+  return { class: '', style: { color: cat.hexColor, backgroundColor: cat.bgHexColor || undefined } }
 }
 
 const formatDate = (dateString?: string) => {
@@ -161,7 +166,8 @@ const formatShortDate = (dateString?: string) => {
             <div class="bg-white dark:bg-repae-gray-800 rounded-2xl shadow-lg border border-gray-200 dark:border-repae-gray-700 p-6 md:p-8 mb-8">
               <!-- Category -->
               <span
-                :class="[getCategoryColor(article.categoryId).bg, getCategoryColor(article.categoryId).text, 'inline-block px-3 py-1 rounded-full text-xs font-bold font-brand mb-4']"
+                :style="getCategoryBadge(article.categoryId).style"
+                :class="[getCategoryBadge(article.categoryId).class, 'inline-block px-3 py-1 rounded-full text-xs font-bold font-brand mb-4']"
               >
                 {{ getCategoryName(article.categoryId) }}
               </span>
@@ -364,7 +370,8 @@ const formatShortDate = (dateString?: string) => {
               </div>
               <div class="p-5">
                 <span
-                  :class="[getCategoryColor(related.categoryId).bg, getCategoryColor(related.categoryId).text, 'inline-block px-2 py-0.5 rounded text-xs font-bold font-brand mb-2']"
+                  :style="getCategoryBadge(related.categoryId).style"
+                  :class="[getCategoryBadge(related.categoryId).class, 'inline-block px-2 py-0.5 rounded text-xs font-bold font-brand mb-2']"
                 >
                   {{ getCategoryName(related.categoryId) }}
                 </span>

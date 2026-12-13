@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { EventItem } from '~/composables/useEventsApi'
 import type { CategoryItem } from '~/composables/useNewsApi'
+import { getEventDisplayStatus } from '~/utils/event-status'
 
 const route = useRoute()
 const eventId = route.params.id as string
@@ -78,10 +79,13 @@ const getCategoryName = (categoryId: string) => {
   return categories.value.find(c => c.id === categoryId)?.name || ''
 }
 
-const getCategoryColor = (categoryId: string) => {
+// Couleurs de catégorie en style inline : une classe Tailwind construite à l'exécution
+// (`bg-[${hex}]`) n'est jamais générée. Paire identique à l'aperçu de l'admin :
+// fond = bgHexColor, texte = hexColor.
+const getCategoryBadge = (categoryId: string): { class: string; style?: Record<string, string> } => {
   const cat = categories.value.find(c => c.id === categoryId)
-  if (!cat) return { text: 'text-repae-blue-500', bg: 'bg-repae-blue-500/10' }
-  return { text: `text-[${cat.hexColor}]`, bg: `bg-[${cat.bgHexColor}]/10` }
+  if (!cat) return { class: 'bg-repae-blue-500/10 text-repae-blue-500' }
+  return { class: '', style: { backgroundColor: cat.bgHexColor, color: cat.hexColor } }
 }
 
 const formatDate = (dateString: string) => {
@@ -108,19 +112,9 @@ const formatShortDate = (dateString: string) => {
   })
 }
 
-const getDisplayStatus = (evt: EventItem): 'completed' | 'ongoing' | 'upcoming' => {
-  if (evt.status === 'ARCHIVED') return 'completed'
-  const eventDate = new Date(evt.eventDate)
-  const now = new Date()
-  const dayAfter = new Date(eventDate.getTime() + 24 * 60 * 60 * 1000)
-  if (now > dayAfter) return 'completed'
-  if (now >= eventDate && now <= dayAfter) return 'ongoing'
-  return 'upcoming'
-}
-
 const statusConfig = computed(() => {
   if (!event.value) return null
-  const status = getDisplayStatus(event.value)
+  const status = getEventDisplayStatus(event.value)
   const configs = {
     upcoming: { label: 'À venir', class: 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400', icon: 'fa-solid fa-calendar-check' },
     ongoing: { label: 'En cours', class: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-500/15 dark:text-yellow-400', icon: 'fa-solid fa-bolt' },
@@ -205,7 +199,8 @@ const locationType = computed(() => {
             <div class="bg-white dark:bg-repae-gray-800 rounded-2xl shadow-lg border border-gray-200 dark:border-repae-gray-700 p-6 md:p-8 mb-8">
               <!-- Category -->
               <span
-                :class="[getCategoryColor(event.categoryId).bg, getCategoryColor(event.categoryId).text, 'inline-block px-3 py-1 rounded-full text-xs font-bold font-brand mb-4']"
+                :class="[getCategoryBadge(event.categoryId).class, 'inline-block px-3 py-1 rounded-full text-xs font-bold font-brand mb-4']"
+                :style="getCategoryBadge(event.categoryId).style"
               >
                 {{ getCategoryName(event.categoryId) }}
               </span>
@@ -307,7 +302,7 @@ const locationType = computed(() => {
                 </div>
 
                 <!-- CTA -->
-                <div v-if="getDisplayStatus(event) === 'upcoming'" class="mt-6 pt-6 border-t border-gray-200 dark:border-repae-gray-700">
+                <div v-if="getEventDisplayStatus(event) === 'upcoming'" class="mt-6 pt-6 border-t border-gray-200 dark:border-repae-gray-700">
                   <a
                     v-if="event.location.accessUrl"
                     :href="event.location.accessUrl"
@@ -404,7 +399,8 @@ const locationType = computed(() => {
               </div>
               <div class="p-4">
                 <span
-                  :class="[getCategoryColor(related.categoryId).bg, getCategoryColor(related.categoryId).text, 'inline-block px-2 py-0.5 rounded text-xs font-bold font-brand mb-2']"
+                  :class="[getCategoryBadge(related.categoryId).class, 'inline-block px-2 py-0.5 rounded text-xs font-bold font-brand mb-2']"
+                  :style="getCategoryBadge(related.categoryId).style"
                 >
                   {{ getCategoryName(related.categoryId) }}
                 </span>

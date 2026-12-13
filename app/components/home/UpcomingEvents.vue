@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { EventItem } from '~/composables/useEventsApi'
+import { getEventDisplayStatus as getDisplayStatus } from '~/utils/event-status'
 
 const { fetchEventsList } = useEventsApi()
 
@@ -24,17 +25,6 @@ const formatDate = (dateString: string) => {
     month: 'long',
     year: 'numeric'
   })
-}
-
-// Compute display status from API data
-const getDisplayStatus = (event: EventItem): 'completed' | 'ongoing' | 'upcoming' => {
-  if (event.status === 'ARCHIVED') return 'completed'
-  const eventDate = new Date(event.eventDate)
-  const now = new Date()
-  const dayAfter = new Date(eventDate.getTime() + 24 * 60 * 60 * 1000)
-  if (now > dayAfter) return 'completed'
-  if (now >= eventDate && now <= dayAfter) return 'ongoing'
-  return 'upcoming'
 }
 
 const getStatusIcon = (status: string) => {

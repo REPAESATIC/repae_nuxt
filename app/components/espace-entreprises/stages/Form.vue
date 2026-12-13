@@ -1,37 +1,42 @@
 <script setup lang="ts">
-import type { NiveauEtudes, ModeRemote } from '~/data/espace-entreprises/offres-stages'
-import { niveauEtudesConfig, remoteConfig, dureesOptions } from '~/data/espace-entreprises/offres-stages'
+import type { EducationLevel, WorkMode } from '~/types/job'
+import { educationLevelConfig, internshipDurationOptions, workModeConfig } from '~/utils/job-labels'
 
 const emit = defineEmits<{
-  (e: 'submit', data: StageFormData): void
-  (e: 'preview', data: StageFormData): void
-  (e: 'saveDraft', data: StageFormData): void
+  (e: 'submit', data: InternshipFormData): void
+  (e: 'preview', data: InternshipFormData): void
+  (e: 'saveDraft', data: InternshipFormData): void
 }>()
 
-// Form data interface
-export interface StageFormData {
+// Données du formulaire (noms alignés sur `JobOffer` avec contractType INTERNSHIP, types/job.ts)
+export interface InternshipFormData {
   // Section 1 - Stage
-  titre: string
+  title: string
   description: string
-  missions: string[]
-  profil_recherche: string
+  /** Missions du stagiaire (`JobOffer.responsibilities`). */
+  responsibilities: string[]
+  candidateProfile: string
 
   // Section 2 - Conditions
-  duree_mois: number | null
-  niveau_etudes: NiveauEtudes | null
-  mode_remote: ModeRemote | null
-  ville: string
-  pays: string
-  gratification: number | null
-  devise: string
-  date_debut: string
-  date_fin_candidature: string
+  durationMonths: number | null
+  requiredEducationLevel: EducationLevel | null
+  workMode: WorkMode | null
+  city: string
+  country: string
+  /** Gratification mensuelle (`JobOffer.salaryMin`/`salaryMax`, période MONTH). */
+  stipendAmount: number | null
+  /** Code ISO 4217 ('XOF' affiché « FCFA »). */
+  currency: string
+  /** Dates au format YYYY-MM-DD (champs date). */
+  startDate: string
+  applicationDeadline: string
 
-  // Section 3 - Competences & Tuteur
-  competences_requises: string[]
-  tuteur_nom: string
-  tuteur_poste: string
-  embauche_possible: boolean
+  // Section 3 - Compétences & Tuteur
+  /** Noms saisis librement — à rapprocher du catalogue `Skill` côté backend. */
+  requiredSkillNames: string[]
+  tutorName: string
+  tutorPosition: string
+  isHiringPossible: boolean
 }
 
 // Form state
@@ -39,29 +44,29 @@ const currentStep = ref(1)
 const totalSteps = 3
 const isSubmitting = ref(false)
 
-const form = reactive<StageFormData>({
+const form = reactive<InternshipFormData>({
   // Section 1
-  titre: '',
+  title: '',
   description: '',
-  missions: [''],
-  profil_recherche: '',
+  responsibilities: [''],
+  candidateProfile: '',
 
   // Section 2
-  duree_mois: null,
-  niveau_etudes: null,
-  mode_remote: null,
-  ville: '',
-  pays: 'Cote d\'Ivoire',
-  gratification: null,
-  devise: 'FCFA',
-  date_debut: '',
-  date_fin_candidature: '',
+  durationMonths: null,
+  requiredEducationLevel: null,
+  workMode: null,
+  city: '',
+  country: 'Côte d\'Ivoire',
+  stipendAmount: null,
+  currency: 'XOF',
+  startDate: '',
+  applicationDeadline: '',
 
   // Section 3
-  competences_requises: [''],
-  tuteur_nom: '',
-  tuteur_poste: '',
-  embauche_possible: false
+  requiredSkillNames: [''],
+  tutorName: '',
+  tutorPosition: '',
+  isHiringPossible: false
 })
 
 // Validation errors
@@ -69,48 +74,50 @@ const errors = reactive<Record<string, string>>({})
 
 // Options
 const paysOptions = [
-  'Cote d\'Ivoire',
-  'Senegal',
+  'Côte d\'Ivoire',
+  'Sénégal',
   'Cameroun',
   'Burkina Faso',
   'Mali',
-  'Benin',
+  'Bénin',
   'Togo',
   'Niger',
-  'Guinee',
+  'Guinée',
   'Gabon',
   'France',
   'Canada',
   'Autre'
 ]
 
+const workModes = Object.keys(workModeConfig) as WorkMode[]
+
 // Array field management
 const addMission = () => {
-  form.missions.push('')
+  form.responsibilities.push('')
 }
 
 const removeMission = (index: number) => {
-  if (form.missions.length > 1) {
-    form.missions.splice(index, 1)
+  if (form.responsibilities.length > 1) {
+    form.responsibilities.splice(index, 1)
   }
 }
 
 const updateMission = (index: number, value: string) => {
-  form.missions[index] = value
+  form.responsibilities[index] = value
 }
 
 const addCompetence = () => {
-  form.competences_requises.push('')
+  form.requiredSkillNames.push('')
 }
 
 const removeCompetence = (index: number) => {
-  if (form.competences_requises.length > 1) {
-    form.competences_requises.splice(index, 1)
+  if (form.requiredSkillNames.length > 1) {
+    form.requiredSkillNames.splice(index, 1)
   }
 }
 
 const updateCompetence = (index: number, value: string) => {
-  form.competences_requises[index] = value
+  form.requiredSkillNames[index] = value
 }
 
 // Clean array (remove empty items)
@@ -122,27 +129,27 @@ const cleanArray = (arr: string[]): string[] => {
 const validateStep1 = () => {
   const newErrors: Record<string, string> = {}
 
-  if (!form.titre.trim()) {
-    newErrors.titre = 'Le titre du stage est requis'
-  } else if (form.titre.length < 5) {
-    newErrors.titre = 'Le titre doit contenir au moins 5 caracteres'
+  if (!form.title.trim()) {
+    newErrors.title = 'Le titre du stage est requis'
+  } else if (form.title.length < 5) {
+    newErrors.title = 'Le titre doit contenir au moins 5 caractères'
   }
 
   if (!form.description.trim()) {
     newErrors.description = 'La description est requise'
   } else if (form.description.length < 100) {
-    newErrors.description = 'La description doit contenir au moins 100 caracteres'
+    newErrors.description = 'La description doit contenir au moins 100 caractères'
   }
 
-  const cleanedMissions = cleanArray(form.missions)
+  const cleanedMissions = cleanArray(form.responsibilities)
   if (cleanedMissions.length < 2) {
-    newErrors.missions = 'Ajoutez au moins 2 missions'
+    newErrors.responsibilities = 'Ajoutez au moins 2 missions'
   }
 
-  if (!form.profil_recherche.trim()) {
-    newErrors.profil_recherche = 'Le profil recherche est requis'
-  } else if (form.profil_recherche.length < 50) {
-    newErrors.profil_recherche = 'Le profil recherche doit contenir au moins 50 caracteres'
+  if (!form.candidateProfile.trim()) {
+    newErrors.candidateProfile = 'Le profil recherché est requis'
+  } else if (form.candidateProfile.length < 50) {
+    newErrors.candidateProfile = 'Le profil recherché doit contenir au moins 50 caractères'
   }
 
   Object.keys(errors).forEach(key => delete errors[key])
@@ -153,43 +160,43 @@ const validateStep1 = () => {
 const validateStep2 = () => {
   const newErrors: Record<string, string> = {}
 
-  if (!form.duree_mois) {
-    newErrors.duree_mois = 'La duree du stage est requise'
+  if (!form.durationMonths) {
+    newErrors.durationMonths = 'La durée du stage est requise'
   }
 
-  if (!form.niveau_etudes) {
-    newErrors.niveau_etudes = 'Le niveau d\'etudes est requis'
+  if (!form.requiredEducationLevel) {
+    newErrors.requiredEducationLevel = 'Le niveau d\'études est requis'
   }
 
-  if (!form.mode_remote) {
-    newErrors.mode_remote = 'Le mode de travail est requis'
+  if (!form.workMode) {
+    newErrors.workMode = 'Le mode de travail est requis'
   }
 
-  if (!form.ville.trim()) {
-    newErrors.ville = 'La ville est requise'
+  if (!form.city.trim()) {
+    newErrors.city = 'La ville est requise'
   }
 
-  if (!form.gratification || form.gratification <= 0) {
-    newErrors.gratification = 'La gratification est requise'
+  if (!form.stipendAmount || form.stipendAmount <= 0) {
+    newErrors.stipendAmount = 'La gratification est requise'
   }
 
-  if (!form.date_debut) {
-    newErrors.date_debut = 'La date de debut est requise'
+  if (!form.startDate) {
+    newErrors.startDate = 'La date de début est requise'
   } else {
-    const startDate = new Date(form.date_debut)
+    const startDate = new Date(form.startDate)
     const today = new Date()
     if (startDate <= today) {
-      newErrors.date_debut = 'La date de debut doit etre dans le futur'
+      newErrors.startDate = 'La date de début doit être dans le futur'
     }
   }
 
-  if (!form.date_fin_candidature) {
-    newErrors.date_fin_candidature = 'La date limite de candidature est requise'
+  if (!form.applicationDeadline) {
+    newErrors.applicationDeadline = 'La date limite de candidature est requise'
   } else {
-    const deadlineDate = new Date(form.date_fin_candidature)
-    const startDate = new Date(form.date_debut)
-    if (form.date_debut && deadlineDate >= startDate) {
-      newErrors.date_fin_candidature = 'La date limite doit etre avant la date de debut'
+    const deadlineDate = new Date(form.applicationDeadline)
+    const startDate = new Date(form.startDate)
+    if (form.startDate && deadlineDate >= startDate) {
+      newErrors.applicationDeadline = 'La date limite doit être avant la date de début'
     }
   }
 
@@ -201,17 +208,17 @@ const validateStep2 = () => {
 const validateStep3 = () => {
   const newErrors: Record<string, string> = {}
 
-  const cleanedCompetences = cleanArray(form.competences_requises)
+  const cleanedCompetences = cleanArray(form.requiredSkillNames)
   if (cleanedCompetences.length < 2) {
-    newErrors.competences_requises = 'Ajoutez au moins 2 competences'
+    newErrors.requiredSkillNames = 'Ajoutez au moins 2 compétences'
   }
 
-  if (!form.tuteur_nom.trim()) {
-    newErrors.tuteur_nom = 'Le nom du tuteur est requis'
+  if (!form.tutorName.trim()) {
+    newErrors.tutorName = 'Le nom du tuteur est requis'
   }
 
-  if (!form.tuteur_poste.trim()) {
-    newErrors.tuteur_poste = 'Le poste du tuteur est requis'
+  if (!form.tutorPosition.trim()) {
+    newErrors.tutorPosition = 'Le poste du tuteur est requis'
   }
 
   Object.keys(errors).forEach(key => delete errors[key])
@@ -244,11 +251,11 @@ const prevStep = () => {
 }
 
 // Get cleaned form data
-const getCleanedFormData = (): StageFormData => {
+const getCleanedFormData = (): InternshipFormData => {
   return {
     ...form,
-    missions: cleanArray(form.missions),
-    competences_requises: cleanArray(form.competences_requises)
+    responsibilities: cleanArray(form.responsibilities),
+    requiredSkillNames: cleanArray(form.requiredSkillNames)
   }
 }
 
@@ -296,7 +303,7 @@ const minDeadlineDate = computed(() => {
       <div class="sm:hidden mb-6">
         <div class="flex items-center justify-between mb-2">
           <span class="text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300">
-            Etape {{ currentStep }} sur {{ totalSteps }}
+            Étape {{ currentStep }} sur {{ totalSteps }}
           </span>
         </div>
         <div class="h-2 bg-gray-200 dark:bg-repae-gray-700 rounded-full overflow-hidden">
@@ -379,22 +386,22 @@ const minDeadlineDate = computed(() => {
           <div class="space-y-6">
             <!-- Titre -->
             <div>
-              <label for="titre" class="block text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300 mb-2">
+              <label for="title" class="block text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300 mb-2">
                 Titre du stage <span class="text-red-500">*</span>
               </label>
               <input
-                id="titre"
-                v-model="form.titre"
+                id="title"
+                v-model="form.title"
                 type="text"
-                placeholder="Ex: Stage Developpeur Mobile React Native"
+                placeholder="Ex : Stage Développeur Mobile React Native"
                 :class="[
                   'w-full px-4 py-3 rounded-xl border bg-gray-50 dark:bg-repae-gray-900 text-repae-gray-900 dark:text-white placeholder-repae-gray-400 transition-colors focus:outline-none focus:ring-2',
-                  errors.titre
+                  errors.title
                     ? 'border-red-500 focus:ring-red-500/20 focus:border-red-500'
                     : 'border-gray-200 dark:border-repae-gray-700 focus:ring-purple-500/20 focus:border-purple-500'
                 ]"
               />
-              <p v-if="errors.titre" class="mt-1 text-sm text-red-500">{{ errors.titre }}</p>
+              <p v-if="errors.title" class="mt-1 text-sm text-red-500">{{ errors.title }}</p>
             </div>
 
             <!-- Description -->
@@ -406,7 +413,7 @@ const minDeadlineDate = computed(() => {
                 id="description"
                 v-model="form.description"
                 rows="5"
-                placeholder="Decrivez le contexte du stage, l'equipe d'accueil, les objectifs pedagogiques..."
+                placeholder="Décrivez le contexte du stage, l'équipe d'accueil, les objectifs pédagogiques..."
                 :class="[
                   'w-full px-4 py-3 rounded-xl border bg-gray-50 dark:bg-repae-gray-900 text-repae-gray-900 dark:text-white placeholder-repae-gray-400 transition-colors resize-none focus:outline-none focus:ring-2',
                   errors.description
@@ -427,19 +434,19 @@ const minDeadlineDate = computed(() => {
               </label>
               <div class="space-y-3">
                 <div
-                  v-for="(mission, index) in form.missions"
+                  v-for="(mission, index) in form.responsibilities"
                   :key="index"
                   class="flex items-center gap-3"
                 >
                   <input
                     :value="mission"
                     type="text"
-                    placeholder="Ex: Developper des fonctionnalites mobiles"
+                    placeholder="Ex : Développer des fonctionnalités mobiles"
                     class="flex-1 px-4 py-3 rounded-xl border border-gray-200 dark:border-repae-gray-700 bg-gray-50 dark:bg-repae-gray-900 text-repae-gray-900 dark:text-white placeholder-repae-gray-400 transition-colors focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
                     @input="updateMission(index, ($event.target as HTMLInputElement).value)"
                   />
                   <button
-                    v-if="form.missions.length > 1"
+                    v-if="form.responsibilities.length > 1"
                     type="button"
                     class="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
                     @click="removeMission(index)"
@@ -455,30 +462,30 @@ const minDeadlineDate = computed(() => {
                   <font-awesome-icon icon="fa-solid fa-plus" />
                   Ajouter une mission
                 </button>
-                <p v-if="errors.missions" class="text-sm text-red-500">{{ errors.missions }}</p>
+                <p v-if="errors.responsibilities" class="text-sm text-red-500">{{ errors.responsibilities }}</p>
               </div>
             </div>
 
-            <!-- Profil recherche -->
+            <!-- Profil recherché -->
             <div>
               <label for="profil" class="block text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300 mb-2">
-                Profil recherche <span class="text-red-500">*</span>
+                Profil recherché <span class="text-red-500">*</span>
               </label>
               <textarea
                 id="profil"
-                v-model="form.profil_recherche"
+                v-model="form.candidateProfile"
                 rows="4"
-                placeholder="Decrivez le profil ideal du stagiaire : qualites, motivation, interets..."
+                placeholder="Décrivez le profil idéal du stagiaire : qualités, motivation, intérêts..."
                 :class="[
                   'w-full px-4 py-3 rounded-xl border bg-gray-50 dark:bg-repae-gray-900 text-repae-gray-900 dark:text-white placeholder-repae-gray-400 transition-colors resize-none focus:outline-none focus:ring-2',
-                  errors.profil_recherche
+                  errors.candidateProfile
                     ? 'border-red-500 focus:ring-red-500/20 focus:border-red-500'
                     : 'border-gray-200 dark:border-repae-gray-700 focus:ring-purple-500/20 focus:border-purple-500'
                 ]"
               />
               <div class="flex justify-between mt-1">
-                <p v-if="errors.profil_recherche" class="text-sm text-red-500">{{ errors.profil_recherche }}</p>
-                <p class="text-xs text-repae-gray-400 ml-auto">{{ form.profil_recherche.length }} / 50 min</p>
+                <p v-if="errors.candidateProfile" class="text-sm text-red-500">{{ errors.candidateProfile }}</p>
+                <p class="text-xs text-repae-gray-400 ml-auto">{{ form.candidateProfile.length }} / 50 min</p>
               </div>
             </div>
           </div>
@@ -494,79 +501,79 @@ const minDeadlineDate = computed(() => {
           </h2>
 
           <div class="space-y-6">
-            <!-- Duree et Niveau -->
+            <!-- Durée et Niveau -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label class="block text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300 mb-2">
-                  Duree du stage <span class="text-red-500">*</span>
+                  Durée du stage <span class="text-red-500">*</span>
                 </label>
                 <select
-                  v-model="form.duree_mois"
+                  v-model="form.durationMonths"
                   :class="[
                     'w-full px-4 py-3 rounded-xl border bg-gray-50 dark:bg-repae-gray-900 text-repae-gray-900 dark:text-white transition-colors cursor-pointer focus:outline-none focus:ring-2',
-                    errors.duree_mois
+                    errors.durationMonths
                       ? 'border-red-500 focus:ring-red-500/20 focus:border-red-500'
                       : 'border-gray-200 dark:border-repae-gray-700 focus:ring-purple-500/20 focus:border-purple-500'
                   ]"
                 >
-                  <option :value="null">Selectionnez une duree</option>
-                  <option v-for="duree in dureesOptions" :key="duree.value" :value="duree.value">
+                  <option :value="null">Sélectionnez une durée</option>
+                  <option v-for="duree in internshipDurationOptions" :key="duree.value" :value="duree.value">
                     {{ duree.label }}
                   </option>
                 </select>
-                <p v-if="errors.duree_mois" class="mt-1 text-sm text-red-500">{{ errors.duree_mois }}</p>
+                <p v-if="errors.durationMonths" class="mt-1 text-sm text-red-500">{{ errors.durationMonths }}</p>
               </div>
 
               <div>
                 <label class="block text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300 mb-2">
-                  Niveau d'etudes cible <span class="text-red-500">*</span>
+                  Niveau d'études cible <span class="text-red-500">*</span>
                 </label>
                 <select
-                  v-model="form.niveau_etudes"
+                  v-model="form.requiredEducationLevel"
                   :class="[
                     'w-full px-4 py-3 rounded-xl border bg-gray-50 dark:bg-repae-gray-900 text-repae-gray-900 dark:text-white transition-colors cursor-pointer focus:outline-none focus:ring-2',
-                    errors.niveau_etudes
+                    errors.requiredEducationLevel
                       ? 'border-red-500 focus:ring-red-500/20 focus:border-red-500'
                       : 'border-gray-200 dark:border-repae-gray-700 focus:ring-purple-500/20 focus:border-purple-500'
                   ]"
                 >
-                  <option :value="null">Selectionnez un niveau</option>
-                  <option v-for="(config, key) in niveauEtudesConfig" :key="key" :value="key">
+                  <option :value="null">Sélectionnez un niveau</option>
+                  <option v-for="(config, key) in educationLevelConfig" :key="key" :value="key">
                     {{ config.label }}
                   </option>
                 </select>
-                <p v-if="errors.niveau_etudes" class="mt-1 text-sm text-red-500">{{ errors.niveau_etudes }}</p>
+                <p v-if="errors.requiredEducationLevel" class="mt-1 text-sm text-red-500">{{ errors.requiredEducationLevel }}</p>
               </div>
             </div>
 
             <!-- Lieu de travail -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label for="ville" class="block text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300 mb-2">
+                <label for="city" class="block text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300 mb-2">
                   Ville <span class="text-red-500">*</span>
                 </label>
                 <input
-                  id="ville"
-                  v-model="form.ville"
+                  id="city"
+                  v-model="form.city"
                   type="text"
                   placeholder="Ex: Abidjan"
                   :class="[
                     'w-full px-4 py-3 rounded-xl border bg-gray-50 dark:bg-repae-gray-900 text-repae-gray-900 dark:text-white placeholder-repae-gray-400 transition-colors focus:outline-none focus:ring-2',
-                    errors.ville
+                    errors.city
                       ? 'border-red-500 focus:ring-red-500/20 focus:border-red-500'
                       : 'border-gray-200 dark:border-repae-gray-700 focus:ring-purple-500/20 focus:border-purple-500'
                   ]"
                 />
-                <p v-if="errors.ville" class="mt-1 text-sm text-red-500">{{ errors.ville }}</p>
+                <p v-if="errors.city" class="mt-1 text-sm text-red-500">{{ errors.city }}</p>
               </div>
 
               <div>
-                <label for="pays" class="block text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300 mb-2">
+                <label for="country" class="block text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300 mb-2">
                   Pays <span class="text-red-500">*</span>
                 </label>
                 <select
-                  id="pays"
-                  v-model="form.pays"
+                  id="country"
+                  v-model="form.country"
                   class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-repae-gray-700 bg-gray-50 dark:bg-repae-gray-900 text-repae-gray-900 dark:text-white transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
                 >
                   <option v-for="p in paysOptions" :key="p" :value="p">{{ p }}</option>
@@ -581,26 +588,26 @@ const minDeadlineDate = computed(() => {
               </label>
               <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <label
-                  v-for="(config, key) in remoteConfig"
+                  v-for="key in workModes"
                   :key="key"
                   :class="[
                     'flex items-center justify-center gap-2 p-4 rounded-xl border-2 cursor-pointer transition-all',
-                    form.mode_remote === key
+                    form.workMode === key
                       ? 'border-purple-500 bg-purple-50 dark:bg-purple-500/10 text-purple-600 dark:text-purple-400'
                       : 'border-gray-200 dark:border-repae-gray-700 hover:border-purple-300 dark:hover:border-purple-700 text-repae-gray-700 dark:text-repae-gray-300'
                   ]"
                 >
                   <input
-                    v-model="form.mode_remote"
+                    v-model="form.workMode"
                     type="radio"
                     :value="key"
                     class="sr-only"
                   />
-                  <font-awesome-icon :icon="config.icon" />
-                  <span class="font-medium font-brand text-sm">{{ config.label }}</span>
+                  <font-awesome-icon :icon="workModeConfig[key].icon" />
+                  <span class="font-medium font-brand text-sm">{{ workModeConfig[key].label }}</span>
                 </label>
               </div>
-              <p v-if="errors.mode_remote" class="mt-1 text-sm text-red-500">{{ errors.mode_remote }}</p>
+              <p v-if="errors.workMode" class="mt-1 text-sm text-red-500">{{ errors.workMode }}</p>
             </div>
 
             <!-- Gratification -->
@@ -611,25 +618,25 @@ const minDeadlineDate = computed(() => {
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <input
-                    v-model.number="form.gratification"
+                    v-model.number="form.stipendAmount"
                     type="number"
                     min="0"
                     placeholder="Ex: 150000"
                     :class="[
                       'w-full px-4 py-3 rounded-xl border bg-gray-50 dark:bg-repae-gray-900 text-repae-gray-900 dark:text-white placeholder-repae-gray-400 transition-colors focus:outline-none focus:ring-2',
-                      errors.gratification
+                      errors.stipendAmount
                         ? 'border-red-500 focus:ring-red-500/20 focus:border-red-500'
                         : 'border-gray-200 dark:border-repae-gray-700 focus:ring-purple-500/20 focus:border-purple-500'
                     ]"
                   />
-                  <p v-if="errors.gratification" class="mt-1 text-sm text-red-500">{{ errors.gratification }}</p>
+                  <p v-if="errors.stipendAmount" class="mt-1 text-sm text-red-500">{{ errors.stipendAmount }}</p>
                 </div>
                 <div>
                   <select
-                    v-model="form.devise"
+                    v-model="form.currency"
                     class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-repae-gray-700 bg-gray-50 dark:bg-repae-gray-900 text-repae-gray-900 dark:text-white transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
                   >
-                    <option value="FCFA">FCFA / mois</option>
+                    <option value="XOF">FCFA / mois</option>
                     <option value="EUR">EUR / mois</option>
                     <option value="USD">USD / mois</option>
                   </select>
@@ -640,58 +647,58 @@ const minDeadlineDate = computed(() => {
             <!-- Dates -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label for="date_debut" class="block text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300 mb-2">
-                  Date de debut du stage <span class="text-red-500">*</span>
+                <label for="startDate" class="block text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300 mb-2">
+                  Date de début du stage <span class="text-red-500">*</span>
                 </label>
                 <input
-                  id="date_debut"
-                  v-model="form.date_debut"
+                  id="startDate"
+                  v-model="form.startDate"
                   type="date"
                   :min="minStartDate"
                   :class="[
                     'w-full px-4 py-3 rounded-xl border bg-gray-50 dark:bg-repae-gray-900 text-repae-gray-900 dark:text-white transition-colors cursor-pointer focus:outline-none focus:ring-2',
-                    errors.date_debut
+                    errors.startDate
                       ? 'border-red-500 focus:ring-red-500/20 focus:border-red-500'
                       : 'border-gray-200 dark:border-repae-gray-700 focus:ring-purple-500/20 focus:border-purple-500'
                   ]"
                 />
-                <p v-if="errors.date_debut" class="mt-1 text-sm text-red-500">{{ errors.date_debut }}</p>
+                <p v-if="errors.startDate" class="mt-1 text-sm text-red-500">{{ errors.startDate }}</p>
               </div>
 
               <div>
-                <label for="date_fin_candidature" class="block text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300 mb-2">
+                <label for="applicationDeadline" class="block text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300 mb-2">
                   Date limite de candidature <span class="text-red-500">*</span>
                 </label>
                 <input
-                  id="date_fin_candidature"
-                  v-model="form.date_fin_candidature"
+                  id="applicationDeadline"
+                  v-model="form.applicationDeadline"
                   type="date"
                   :min="minDeadlineDate"
                   :class="[
                     'w-full px-4 py-3 rounded-xl border bg-gray-50 dark:bg-repae-gray-900 text-repae-gray-900 dark:text-white transition-colors cursor-pointer focus:outline-none focus:ring-2',
-                    errors.date_fin_candidature
+                    errors.applicationDeadline
                       ? 'border-red-500 focus:ring-red-500/20 focus:border-red-500'
                       : 'border-gray-200 dark:border-repae-gray-700 focus:ring-purple-500/20 focus:border-purple-500'
                   ]"
                 />
-                <p v-if="errors.date_fin_candidature" class="mt-1 text-sm text-red-500">{{ errors.date_fin_candidature }}</p>
+                <p v-if="errors.applicationDeadline" class="mt-1 text-sm text-red-500">{{ errors.applicationDeadline }}</p>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Section 3: Competences & Tuteur -->
+      <!-- Section 3: Compétences & Tuteur -->
       <div v-show="currentStep === 3" class="space-y-6">
         <div class="bg-white dark:bg-repae-gray-800 rounded-2xl border border-gray-200 dark:border-repae-gray-700 p-6">
           <h2 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white mb-6 flex items-center gap-2">
             <font-awesome-icon icon="fa-solid fa-code" class="text-purple-500" />
-            Competences a developper
+            Compétences à développer
           </h2>
 
           <div class="space-y-3">
             <div
-              v-for="(comp, index) in form.competences_requises"
+              v-for="(comp, index) in form.requiredSkillNames"
               :key="index"
               class="flex items-center gap-3"
             >
@@ -703,7 +710,7 @@ const minDeadlineDate = computed(() => {
                 @input="updateCompetence(index, ($event.target as HTMLInputElement).value)"
               />
               <button
-                v-if="form.competences_requises.length > 1"
+                v-if="form.requiredSkillNames.length > 1"
                 type="button"
                 class="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
                 @click="removeCompetence(index)"
@@ -717,9 +724,9 @@ const minDeadlineDate = computed(() => {
               @click="addCompetence"
             >
               <font-awesome-icon icon="fa-solid fa-plus" />
-              Ajouter une competence
+              Ajouter une compétence
             </button>
-            <p v-if="errors.competences_requises" class="text-sm text-red-500">{{ errors.competences_requises }}</p>
+            <p v-if="errors.requiredSkillNames" class="text-sm text-red-500">{{ errors.requiredSkillNames }}</p>
           </div>
         </div>
 
@@ -731,72 +738,72 @@ const minDeadlineDate = computed(() => {
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label for="tuteur_nom" class="block text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300 mb-2">
+              <label for="tutorName" class="block text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300 mb-2">
                 Nom du tuteur <span class="text-red-500">*</span>
               </label>
               <input
-                id="tuteur_nom"
-                v-model="form.tuteur_nom"
+                id="tutorName"
+                v-model="form.tutorName"
                 type="text"
                 placeholder="Ex: Jean Dupont"
                 :class="[
                   'w-full px-4 py-3 rounded-xl border bg-gray-50 dark:bg-repae-gray-900 text-repae-gray-900 dark:text-white placeholder-repae-gray-400 transition-colors focus:outline-none focus:ring-2',
-                  errors.tuteur_nom
+                  errors.tutorName
                     ? 'border-red-500 focus:ring-red-500/20 focus:border-red-500'
                     : 'border-gray-200 dark:border-repae-gray-700 focus:ring-purple-500/20 focus:border-purple-500'
                 ]"
               />
-              <p v-if="errors.tuteur_nom" class="mt-1 text-sm text-red-500">{{ errors.tuteur_nom }}</p>
+              <p v-if="errors.tutorName" class="mt-1 text-sm text-red-500">{{ errors.tutorName }}</p>
             </div>
 
             <div>
-              <label for="tuteur_poste" class="block text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300 mb-2">
+              <label for="tutorPosition" class="block text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300 mb-2">
                 Poste du tuteur <span class="text-red-500">*</span>
               </label>
               <input
-                id="tuteur_poste"
-                v-model="form.tuteur_poste"
+                id="tutorPosition"
+                v-model="form.tutorPosition"
                 type="text"
                 placeholder="Ex: Lead Developer Mobile"
                 :class="[
                   'w-full px-4 py-3 rounded-xl border bg-gray-50 dark:bg-repae-gray-900 text-repae-gray-900 dark:text-white placeholder-repae-gray-400 transition-colors focus:outline-none focus:ring-2',
-                  errors.tuteur_poste
+                  errors.tutorPosition
                     ? 'border-red-500 focus:ring-red-500/20 focus:border-red-500'
                     : 'border-gray-200 dark:border-repae-gray-700 focus:ring-purple-500/20 focus:border-purple-500'
                 ]"
               />
-              <p v-if="errors.tuteur_poste" class="mt-1 text-sm text-red-500">{{ errors.tuteur_poste }}</p>
+              <p v-if="errors.tutorPosition" class="mt-1 text-sm text-red-500">{{ errors.tutorPosition }}</p>
             </div>
           </div>
         </div>
 
         <div class="bg-white dark:bg-repae-gray-800 rounded-2xl border border-gray-200 dark:border-repae-gray-700 p-6">
           <h2 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white mb-4">
-            Embauche possible a l'issue du stage ?
+            Embauche possible à l'issue du stage ?
           </h2>
           <label
             :class="[
               'flex items-center gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all',
-              form.embauche_possible
+              form.isHiringPossible
                 ? 'border-purple-500 bg-purple-50 dark:bg-purple-500/10'
                 : 'border-gray-200 dark:border-repae-gray-700 hover:border-purple-300 dark:hover:border-purple-700'
             ]"
           >
             <input
-              v-model="form.embauche_possible"
+              v-model="form.isHiringPossible"
               type="checkbox"
               class="sr-only"
             />
             <div
               :class="[
                 'w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-colors',
-                form.embauche_possible
+                form.isHiringPossible
                   ? 'border-purple-500 bg-purple-500'
                   : 'border-gray-300 dark:border-repae-gray-600'
               ]"
             >
               <font-awesome-icon
-                v-if="form.embauche_possible"
+                v-if="form.isHiringPossible"
                 icon="fa-solid fa-check"
                 class="text-white text-sm"
               />
@@ -806,7 +813,7 @@ const minDeadlineDate = computed(() => {
                 Oui, une embauche est envisageable
               </p>
               <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400">
-                Un badge "Embauche possible" sera affiche sur l'offre
+                Un badge "Embauche possible" sera affiché sur l'offre
               </p>
             </div>
           </label>
@@ -815,10 +822,10 @@ const minDeadlineDate = computed(() => {
         <!-- Actions finales -->
         <div class="bg-white dark:bg-repae-gray-800 rounded-2xl border border-gray-200 dark:border-repae-gray-700 p-6">
           <h2 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white mb-4">
-            Pret a publier ?
+            Prêt à publier ?
           </h2>
           <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400 mb-6">
-            Verifiez les informations de votre offre de stage avant de la publier.
+            Vérifiez les informations de votre offre de stage avant de la publier.
           </p>
           <div class="flex flex-col sm:flex-row items-center gap-4">
             <button
@@ -827,7 +834,7 @@ const minDeadlineDate = computed(() => {
               @click="handlePreview"
             >
               <font-awesome-icon icon="fa-solid fa-eye" />
-              Apercu
+              Aperçu
             </button>
             <button
               type="button"
@@ -850,7 +857,7 @@ const minDeadlineDate = computed(() => {
           @click="prevStep"
         >
           <font-awesome-icon icon="fa-solid fa-arrow-left" />
-          Precedent
+          Précédent
         </button>
         <div v-else />
 

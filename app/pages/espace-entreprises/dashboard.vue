@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { currentEntreprise } from '@/data/espace-entreprises/current-entreprise'
+import {
+  currentLoyaltyAccount,
+  getLoyaltyTier,
+  getLoyaltyTierProgress,
+  getNextLoyaltyTier,
+  getPointsToNextTier,
+} from '~/data/espace-entreprises/fidelite'
+import { loyaltyTierConfig } from '~/utils/loyalty-labels'
 
 definePageMeta({
   layout: 'espace-entreprises',
@@ -10,29 +17,13 @@ useHead({
   title: 'Tableau de bord - Espace Entreprises | REPAE'
 })
 
-// Badge info
-const badgeInfo = computed(() => {
-  const badges: Record<string, { label: string; color: string; nextLevel: string; pointsNeeded: number }> = {
-    bronze: { label: 'Bronze', color: 'orange', nextLevel: 'Silver', pointsNeeded: 100 },
-    silver: { label: 'Silver', color: 'gray', nextLevel: 'Gold', pointsNeeded: 250 },
-    gold: { label: 'Gold', color: 'amber', nextLevel: 'Platinum', pointsNeeded: 500 },
-    platinum: { label: 'Platinum', color: 'purple', nextLevel: '', pointsNeeded: 0 }
-  }
-  return badges[currentEntreprise.badge_recruteur] || badges.bronze
-})
-
-const progressToNextBadge = computed(() => {
-  if (badgeInfo.value.pointsNeeded === 0) return 100
-  const previousThreshold = {
-    bronze: 0,
-    silver: 100,
-    gold: 250,
-    platinum: 500
-  }[currentEntreprise.badge_recruteur] || 0
-
-  const progress = ((currentEntreprise.points_fidelite - previousThreshold) / (badgeInfo.value.pointsNeeded - previousThreshold)) * 100
-  return Math.min(Math.max(progress, 0), 100)
-})
+// Fidélité : palier déduit du solde de points
+const points = currentLoyaltyAccount.pointsBalance
+const tier = computed(() => getLoyaltyTier(points))
+const tierDisplay = computed(() => loyaltyTierConfig[tier.value])
+const nextTier = computed(() => getNextLoyaltyTier(tier.value))
+const progressToNextTier = computed(() => getLoyaltyTierProgress(points))
+const pointsToNextTier = computed(() => getPointsToNextTier(points))
 </script>
 
 <template>
@@ -54,7 +45,7 @@ const progressToNextBadge = computed(() => {
       <div class="bg-white dark:bg-repae-gray-800 rounded-xl border border-gray-200 dark:border-repae-gray-700 p-6">
         <div class="flex items-center justify-between mb-4">
           <h2 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white">
-            Programme fidelite
+            Programme fidélité
           </h2>
           <NuxtLink
             to="/espace-entreprises/fidelite"
@@ -66,54 +57,40 @@ const progressToNextBadge = computed(() => {
 
         <!-- Current Badge -->
         <div class="flex items-center gap-4 mb-6">
-          <div
-            :class="[
-              'w-16 h-16 rounded-xl flex items-center justify-center',
-              badgeInfo.color === 'orange' ? 'bg-orange-100 dark:bg-orange-500/20' : '',
-              badgeInfo.color === 'gray' ? 'bg-gray-200 dark:bg-gray-500/20' : '',
-              badgeInfo.color === 'amber' ? 'bg-amber-100 dark:bg-amber-500/20' : '',
-              badgeInfo.color === 'purple' ? 'bg-purple-100 dark:bg-purple-500/20' : ''
-            ]"
-          >
+          <div :class="['w-16 h-16 rounded-xl flex items-center justify-center', tierDisplay.bgColor]">
             <font-awesome-icon
               icon="fa-solid fa-award"
-              :class="[
-                'text-3xl',
-                badgeInfo.color === 'orange' ? 'text-orange-500' : '',
-                badgeInfo.color === 'gray' ? 'text-gray-500' : '',
-                badgeInfo.color === 'amber' ? 'text-amber-500' : '',
-                badgeInfo.color === 'purple' ? 'text-purple-500' : ''
-              ]"
+              :class="['text-3xl', tierDisplay.iconColor]"
             />
           </div>
           <div>
             <p class="font-bold font-brand text-lg text-repae-gray-900 dark:text-white">
-              Badge {{ badgeInfo.label }}
+              Badge {{ tierDisplay.label }}
             </p>
             <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400">
-              {{ currentEntreprise.points_fidelite }} points cumules
+              {{ points }} points cumulés
             </p>
           </div>
         </div>
 
         <!-- Progress to next badge -->
-        <div v-if="badgeInfo.nextLevel" class="space-y-2">
+        <div v-if="nextTier" class="space-y-2">
           <div class="flex justify-between text-sm">
             <span class="text-repae-gray-500 dark:text-repae-gray-400">
-              Prochain niveau : {{ badgeInfo.nextLevel }}
+              Prochain niveau : {{ loyaltyTierConfig[nextTier.tier].label }}
             </span>
             <span class="font-medium text-repae-gray-900 dark:text-white">
-              {{ currentEntreprise.points_fidelite }}/{{ badgeInfo.pointsNeeded }}
+              {{ points }}/{{ nextTier.minPoints }}
             </span>
           </div>
           <div class="h-2 bg-gray-200 dark:bg-repae-gray-700 rounded-full overflow-hidden">
             <div
               class="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-500"
-              :style="{ width: `${progressToNextBadge}%` }"
+              :style="{ width: `${progressToNextTier}%` }"
             />
           </div>
           <p class="text-xs text-repae-gray-400 dark:text-repae-gray-500">
-            Plus que {{ badgeInfo.pointsNeeded - currentEntreprise.points_fidelite }} points pour le badge {{ badgeInfo.nextLevel }}
+            Plus que {{ pointsToNextTier }} points pour le badge {{ loyaltyTierConfig[nextTier.tier].label }}
           </p>
         </div>
 

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { StatutCandidature } from '~/data/espace-entreprises/candidatures'
-import { statutCandidatureConfig } from '~/data/espace-entreprises/candidatures'
+import type { ApplicationStatus } from '~/types/job'
+import { recruiterApplicationStatusConfig } from '~/utils/job-labels'
 
 const props = defineProps<{
-  statut: StatutCandidature
+  status: ApplicationStatus
   size?: 'sm' | 'md'
 }>()
 
@@ -18,11 +18,11 @@ const sizeClasses = computed(() => {
   <span
     :class="[
       'inline-flex items-center gap-1.5 rounded-full font-medium font-brand',
-      statutCandidatureConfig[statut].color,
+      recruiterApplicationStatusConfig[status].color,
       sizeClasses
     ]"
   >
-    <font-awesome-icon :icon="statutCandidatureConfig[statut].icon" class="text-[10px]" />
-    {{ statutCandidatureConfig[statut].label }}
+    <font-awesome-icon :icon="recruiterApplicationStatusConfig[status].icon" class="text-[10px]" />
+    {{ recruiterApplicationStatusConfig[status].label }}
   </span>
 </template>

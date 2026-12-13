@@ -1,25 +1,24 @@
 <script setup lang="ts">
-import type { Avantage } from '~/data/espace-entreprises/avantages-fidelite'
-import type { BadgeNiveau } from '~/data/espace-entreprises/fidelite'
-import { categoriesConfig, canRedeemAvantage } from '~/data/espace-entreprises/avantages-fidelite'
-import { badgesConfig } from '~/data/espace-entreprises/fidelite'
+import type { LoyaltyReward, LoyaltyTier } from '~/types/loyalty'
+import { canRedeemReward } from '~/data/espace-entreprises/avantages-fidelite'
+import { formatRewardDuration, loyaltyRewardCategoryConfig, loyaltyTierConfig } from '~/utils/loyalty-labels'
 
 const props = defineProps<{
-  avantage: Avantage
-  badgeActuel: BadgeNiveau
-  pointsActuels: number
+  reward: LoyaltyReward
+  tier: LoyaltyTier
+  pointsBalance: number
 }>()
 
 const emit = defineEmits<{
-  (e: 'redeem', avantage: Avantage): void
+  (e: 'redeem', reward: LoyaltyReward): void
 }>()
 
 const redeemStatus = computed(() =>
-  canRedeemAvantage(props.avantage, props.badgeActuel, props.pointsActuels)
+  canRedeemReward(props.reward, props.tier, props.pointsBalance)
 )
 
-const categorieConfig = computed(() => categoriesConfig[props.avantage.categorie])
-const badgeConfig = computed(() => badgesConfig[props.avantage.badge_minimum])
+const categoryDisplay = computed(() => loyaltyRewardCategoryConfig[props.reward.category])
+const minTierDisplay = computed(() => loyaltyTierConfig[props.reward.minTier])
 </script>
 
 <template>
@@ -36,49 +35,49 @@ const badgeConfig = computed(() => badgesConfig[props.avantage.badge_minimum])
       <div
         :class="[
           'w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0',
-          categorieConfig.bgColor
+          categoryDisplay.bgColor
         ]"
       >
-        <font-awesome-icon :icon="avantage.icone" :class="['text-lg', categorieConfig.color]" />
+        <font-awesome-icon :icon="reward.icon" :class="['text-lg', categoryDisplay.color]" />
       </div>
 
       <!-- Badge minimum -->
       <div
         :class="[
           'flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium',
-          badgeConfig.bgColor, badgeConfig.textColor
+          minTierDisplay.bgColor, minTierDisplay.textColor
         ]"
       >
-        <font-awesome-icon :icon="badgeConfig.icon" class="text-xs" />
-        {{ badgeConfig.nom }}+
+        <font-awesome-icon :icon="minTierDisplay.icon" class="text-xs" />
+        {{ minTierDisplay.label }}+
       </div>
     </div>
 
     <!-- Content -->
     <h3 class="font-semibold font-brand text-repae-gray-900 dark:text-white mb-1">
-      {{ avantage.titre }}
+      {{ reward.title }}
     </h3>
     <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400 mb-4">
-      {{ avantage.description }}
+      {{ reward.summary }}
     </p>
 
     <!-- Meta info -->
     <div class="flex items-center gap-3 mb-4 text-xs text-repae-gray-400">
-      <span v-if="avantage.duree" class="flex items-center gap-1">
+      <span v-if="reward.durationDays" class="flex items-center gap-1">
         <font-awesome-icon icon="fa-solid fa-clock" />
-        {{ avantage.duree }}
+        {{ formatRewardDuration(reward.durationDays) }}
       </span>
-      <span v-if="avantage.stock !== undefined" class="flex items-center gap-1">
+      <span v-if="reward.stock != null" class="flex items-center gap-1">
         <font-awesome-icon icon="fa-solid fa-layer-group" />
-        {{ avantage.stock }} restant{{ avantage.stock > 1 ? 's' : '' }}
+        {{ reward.stock }} restant{{ reward.stock > 1 ? 's' : '' }}
       </span>
       <span
         :class="[
           'px-2 py-0.5 rounded-full',
-          categorieConfig.bgColor, categorieConfig.color
+          categoryDisplay.bgColor, categoryDisplay.color
         ]"
       >
-        {{ categorieConfig.label }}
+        {{ categoryDisplay.label }}
       </span>
     </div>
 
@@ -88,7 +87,7 @@ const badgeConfig = computed(() => badgesConfig[props.avantage.badge_minimum])
       <div class="flex items-center gap-2">
         <font-awesome-icon icon="fa-solid fa-coins" class="text-yellow-500" />
         <span class="font-bold text-lg text-repae-gray-900 dark:text-white">
-          {{ avantage.cout_points }}
+          {{ reward.pointsCost }}
         </span>
         <span class="text-sm text-repae-gray-400">points</span>
       </div>
@@ -98,7 +97,7 @@ const badgeConfig = computed(() => badgesConfig[props.avantage.badge_minimum])
         v-if="redeemStatus.canRedeem"
         type="button"
         class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg font-medium text-sm transition-colors cursor-pointer flex items-center gap-2"
-        @click="emit('redeem', avantage)"
+        @click="emit('redeem', reward)"
       >
         <font-awesome-icon icon="fa-solid fa-gift" />
         Utiliser

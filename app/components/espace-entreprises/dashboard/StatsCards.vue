@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { dashboardStats } from '@/data/espace-entreprises/current-entreprise'
+import { companyDashboardStats } from '~/data/espace-entreprises/current-entreprise'
 
 // Stats cards configuration
 const statsCards = computed(() => [
   {
     id: 'offres',
     label: 'Offres actives',
-    value: dashboardStats.offresActives,
+    value: companyDashboardStats.activeOffersCount,
     icon: 'fa-solid fa-briefcase',
     color: 'emerald',
     href: '/espace-entreprises/offres',
@@ -15,8 +15,8 @@ const statsCards = computed(() => [
   },
   {
     id: 'candidatures',
-    label: 'Candidatures recues',
-    value: dashboardStats.candidaturesRecues,
+    label: 'Candidatures reçues',
+    value: companyDashboardStats.applicationsReceivedCount,
     icon: 'fa-solid fa-users',
     color: 'blue',
     href: '/espace-entreprises/candidatures',
@@ -25,8 +25,8 @@ const statsCards = computed(() => [
   },
   {
     id: 'profils',
-    label: 'Profils consultes',
-    value: dashboardStats.profilsConsultes,
+    label: 'Profils consultés',
+    value: companyDashboardStats.profileViewsCount,
     icon: 'fa-solid fa-eye',
     color: 'purple',
     href: '/espace-entreprises/consulter-it',
@@ -35,8 +35,8 @@ const statsCards = computed(() => [
   },
   {
     id: 'taux',
-    label: 'Taux de reponse',
-    value: dashboardStats.tauxReponse + '%',
+    label: 'Taux de réponse',
+    value: companyDashboardStats.responseRate + '%',
     icon: 'fa-solid fa-chart-line',
     color: 'amber',
     href: null,

@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import type { OffreEmploi } from '~/data/espace-entreprises/offres-emploi'
-import { contratConfig, remoteConfig } from '~/data/espace-entreprises/offres-emploi'
+import type { JobOffer } from '~/types/job'
+import { contractTypeConfig } from '~/utils/labels'
+import { workModeConfig } from '~/utils/job-labels'
 
 const props = defineProps<{
-  offre: OffreEmploi
+  offre: JobOffer
 }>()
 
 const emit = defineEmits<{
   (e: 'edit', id: string): void
   (e: 'duplicate', id: string): void
   (e: 'close', id: string): void
-  (e: 'preview', offre: OffreEmploi): void
+  (e: 'preview', offre: JobOffer): void
 }>()
 
 const showActions = ref(false)
@@ -24,7 +25,8 @@ const formatDate = (dateStr: string) => {
 }
 
 const daysUntilExpiration = computed(() => {
-  const expDate = new Date(props.offre.date_expiration)
+  if (!props.offre.applicationDeadline) return null
+  const expDate = new Date(props.offre.applicationDeadline)
   const today = new Date()
   const diffTime = expDate.getTime() - today.getTime()
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
@@ -32,9 +34,10 @@ const daysUntilExpiration = computed(() => {
 })
 
 const expirationStatus = computed(() => {
-  if (props.offre.statut !== 'publiee') return null
+  if (props.offre.status !== 'PUBLISHED') return null
   const days = daysUntilExpiration.value
-  if (days < 0) return { text: 'Expiree', color: 'text-red-500' }
+  if (days == null) return null
+  if (days < 0) return { text: 'Expirée', color: 'text-red-500' }
   if (days <= 3) return { text: `Expire dans ${days}j`, color: 'text-red-500' }
   if (days <= 7) return { text: `Expire dans ${days}j`, color: 'text-orange-500' }
   return { text: `Expire dans ${days}j`, color: 'text-repae-gray-400' }
@@ -51,13 +54,13 @@ const expirationStatus = computed(() => {
     <div class="flex items-start justify-between gap-4 mb-4">
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 flex-wrap mb-2">
-          <EspaceEntreprisesOffresStatusBadge :statut="offre.statut" show-icon />
-          <span :class="['px-2 py-0.5 rounded text-xs font-medium', contratConfig[offre.type_contrat].color]">
-            {{ contratConfig[offre.type_contrat].label }}
+          <EspaceEntreprisesOffresStatusBadge :status="offre.status" show-icon />
+          <span :class="['px-2 py-0.5 rounded text-xs font-medium', contractTypeConfig[offre.contractType].color]">
+            {{ contractTypeConfig[offre.contractType].label }}
           </span>
         </div>
         <h3 class="font-semibold font-brand text-repae-gray-900 dark:text-white truncate">
-          {{ offre.titre }}
+          {{ offre.title }}
         </h3>
       </div>
 
@@ -90,7 +93,7 @@ const expirationStatus = computed(() => {
               @click="emit('preview', offre)"
             >
               <font-awesome-icon icon="fa-solid fa-eye" class="w-4 text-repae-gray-400" />
-              Voir l'apercu
+              Voir l'aperçu
             </button>
             <button
               type="button"
@@ -110,13 +113,13 @@ const expirationStatus = computed(() => {
             </button>
             <hr class="my-1 border-gray-200 dark:border-repae-gray-700" />
             <button
-              v-if="offre.statut === 'publiee'"
+              v-if="offre.status === 'PUBLISHED'"
               type="button"
               class="w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 flex items-center gap-2 cursor-pointer"
               @click="emit('close', offre.id)"
             >
               <font-awesome-icon icon="fa-solid fa-times-circle" class="w-4" />
-              Cloturer l'offre
+              Clôturer l'offre
             </button>
           </div>
         </Transition>
@@ -127,11 +130,11 @@ const expirationStatus = computed(() => {
     <div class="flex items-center gap-4 text-sm text-repae-gray-500 dark:text-repae-gray-400 mb-4">
       <span class="flex items-center gap-1.5">
         <font-awesome-icon icon="fa-solid fa-map-marker-alt" class="text-xs" />
-        {{ offre.ville }}, {{ offre.pays }}
+        {{ offre.city }}, {{ offre.country }}
       </span>
       <span class="flex items-center gap-1.5">
-        <font-awesome-icon :icon="remoteConfig[offre.mode_remote].icon" class="text-xs" />
-        {{ remoteConfig[offre.mode_remote].label }}
+        <font-awesome-icon :icon="workModeConfig[offre.workMode].icon" class="text-xs" />
+        {{ workModeConfig[offre.workMode].label }}
       </span>
     </div>
 
@@ -139,13 +142,13 @@ const expirationStatus = computed(() => {
     <div class="grid grid-cols-3 gap-4 py-4 border-t border-b border-gray-100 dark:border-repae-gray-700 mb-4">
       <div class="text-center">
         <p class="text-2xl font-bold font-brand text-repae-gray-900 dark:text-white">
-          {{ offre.nombre_vues }}
+          {{ offre.viewCount }}
         </p>
         <p class="text-xs text-repae-gray-400">Vues</p>
       </div>
       <div class="text-center">
         <p class="text-2xl font-bold font-brand text-repae-gray-900 dark:text-white">
-          {{ offre.nombre_candidatures }}
+          {{ offre.applicationCount }}
         </p>
         <p class="text-xs text-repae-gray-400">Candidatures</p>
       </div>
@@ -153,10 +156,10 @@ const expirationStatus = computed(() => {
         <p
           :class="[
             'text-2xl font-bold font-brand',
-            offre.nombre_candidatures_non_lues > 0 ? 'text-emerald-500' : 'text-repae-gray-300 dark:text-repae-gray-600'
+            offre.unreadApplicationCount > 0 ? 'text-emerald-500' : 'text-repae-gray-300 dark:text-repae-gray-600'
           ]"
         >
-          {{ offre.nombre_candidatures_non_lues }}
+          {{ offre.unreadApplicationCount }}
         </p>
         <p class="text-xs text-repae-gray-400">Non lues</p>
       </div>
@@ -165,11 +168,11 @@ const expirationStatus = computed(() => {
     <!-- Footer -->
     <div class="flex items-center justify-between text-xs">
       <div class="text-repae-gray-400">
-        <span v-if="offre.date_publication">
-          Publiee le {{ formatDate(offre.date_publication) }}
+        <span v-if="offre.publishedAt">
+          Publiée le {{ formatDate(offre.publishedAt) }}
         </span>
         <span v-else>
-          Creee le {{ formatDate(offre.date_creation) }}
+          Créée le {{ formatDate(offre.createdAt) }}
         </span>
       </div>
       <div v-if="expirationStatus" :class="expirationStatus.color">
@@ -178,7 +181,7 @@ const expirationStatus = computed(() => {
     </div>
 
     <!-- View candidatures button for active offers -->
-    <div v-if="offre.statut === 'publiee' && offre.nombre_candidatures > 0" class="mt-4">
+    <div v-if="offre.status === 'PUBLISHED' && offre.applicationCount > 0" class="mt-4">
       <NuxtLink
         :to="`/espace-entreprises/offres/${offre.id}/candidatures`"
         class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 rounded-xl font-medium font-brand text-sm transition-colors"
@@ -186,10 +189,10 @@ const expirationStatus = computed(() => {
         <font-awesome-icon icon="fa-solid fa-users" />
         Voir les candidatures
         <span
-          v-if="offre.nombre_candidatures_non_lues > 0"
+          v-if="offre.unreadApplicationCount > 0"
           class="px-1.5 py-0.5 bg-emerald-500 text-white text-xs rounded-full"
         >
-          {{ offre.nombre_candidatures_non_lues }}
+          {{ offre.unreadApplicationCount }}
         </span>
       </NuxtLink>
     </div>

@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { pointsGainsConfig } from '~/data/espace-entreprises/fidelite'
+import { loyaltyEarningRules } from '~/data/espace-entreprises/fidelite'
+import { loyaltyTransactionSourceConfig } from '~/utils/loyalty-labels'
 
-const props = defineProps<{
-  pointsActuels: number
-  totalGagnes: number
-  totalDepenses: number
+defineProps<{
+  pointsBalance: number
+  totalEarned: number
+  totalSpent: number
 }>()
 </script>
 
@@ -21,25 +22,25 @@ const props = defineProps<{
       <div class="p-4 bg-emerald-50 dark:bg-emerald-500/10 rounded-xl border border-emerald-200 dark:border-emerald-500/30">
         <p class="text-sm text-emerald-600 dark:text-emerald-400 mb-1">Solde actuel</p>
         <p class="text-3xl font-bold text-emerald-700 dark:text-emerald-300">
-          {{ pointsActuels.toLocaleString() }}
+          {{ pointsBalance.toLocaleString() }}
         </p>
         <p class="text-xs text-emerald-500 dark:text-emerald-400">points disponibles</p>
       </div>
 
       <!-- Total gained -->
       <div class="p-4 bg-blue-50 dark:bg-blue-500/10 rounded-xl border border-blue-200 dark:border-blue-500/30">
-        <p class="text-sm text-blue-600 dark:text-blue-400 mb-1">Total gagne</p>
+        <p class="text-sm text-blue-600 dark:text-blue-400 mb-1">Total gagné</p>
         <p class="text-3xl font-bold text-blue-700 dark:text-blue-300">
-          +{{ totalGagnes.toLocaleString() }}
+          +{{ totalEarned.toLocaleString() }}
         </p>
         <p class="text-xs text-blue-500 dark:text-blue-400">depuis l'inscription</p>
       </div>
 
       <!-- Total spent -->
       <div class="p-4 bg-purple-50 dark:bg-purple-500/10 rounded-xl border border-purple-200 dark:border-purple-500/30">
-        <p class="text-sm text-purple-600 dark:text-purple-400 mb-1">Total utilise</p>
+        <p class="text-sm text-purple-600 dark:text-purple-400 mb-1">Total utilisé</p>
         <p class="text-3xl font-bold text-purple-700 dark:text-purple-300">
-          -{{ totalDepenses.toLocaleString() }}
+          -{{ totalSpent.toLocaleString() }}
         </p>
         <p class="text-xs text-purple-500 dark:text-purple-400">en avantages</p>
       </div>
@@ -52,19 +53,19 @@ const props = defineProps<{
       </h3>
       <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
         <div
-          v-for="gain in pointsGainsConfig"
-          :key="gain.action"
+          v-for="rule in loyaltyEarningRules"
+          :key="rule.source"
           class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-repae-gray-900 rounded-lg"
         >
           <div class="w-8 h-8 bg-emerald-100 dark:bg-emerald-500/20 rounded-lg flex items-center justify-center flex-shrink-0">
-            <font-awesome-icon :icon="gain.icon" class="text-emerald-500 text-sm" />
+            <font-awesome-icon :icon="loyaltyTransactionSourceConfig[rule.source].icon" class="text-emerald-500 text-sm" />
           </div>
           <div class="min-w-0">
             <p class="text-xs text-repae-gray-600 dark:text-repae-gray-400 truncate">
-              {{ gain.action }}
+              {{ loyaltyTransactionSourceConfig[rule.source].label }}
             </p>
             <p class="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-              +{{ gain.points }} pts
+              +{{ rule.points }} pts
             </p>
           </div>
         </div>

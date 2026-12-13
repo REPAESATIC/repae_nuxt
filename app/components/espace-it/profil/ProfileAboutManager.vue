@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Édition de la biographie ("À propos") depuis la page profil.
+// Édition de la bio ("À propos") depuis la page profil.
 // Même structure que les autres gestionnaires de section (contact, formations, expériences…) :
 // le composant recharge la donnée à l'ouverture, l'enregistre, puis émet `saved`.
 
@@ -18,9 +18,9 @@ const MAX_LENGTH = 500
 const isLoading = ref(true)
 const isSubmitting = ref(false)
 const errorMessage = ref<string | null>(null)
-const biographie = ref('')
+const bio = ref('')
 
-const remaining = computed(() => MAX_LENGTH - biographie.value.length)
+const remaining = computed(() => MAX_LENGTH - bio.value.length)
 
 const loadData = async () => {
   isLoading.value = true
@@ -28,11 +28,11 @@ const loadData = async () => {
 
   try {
     const alumni = await fetchMyAlumni()
-    biographie.value = alumni.bio || ''
+    bio.value = alumni.bio || ''
   } catch (e: any) {
-    console.error('Erreur chargement de la biographie:', e)
+    console.error('Erreur chargement de la bio:', e)
     if (handleAuthError(e)) return
-    errorMessage.value = e?.data?.message || 'Impossible de charger votre biographie.'
+    errorMessage.value = e?.data?.message || 'Impossible de charger votre bio.'
   } finally {
     isLoading.value = false
   }
@@ -46,16 +46,17 @@ const handleSubmit = async () => {
 
   try {
     // Chaîne vide -> `undefined` : on n'envoie pas un champ vide que l'API rejetterait
-    await updateMyAlumni({ bio: biographie.value.trim() || undefined })
+    await updateMyAlumni({ bio: bio.value.trim() || undefined })
 
     toast.success('Biographie mise à jour')
     emit('saved')
   } catch (e: any) {
-    console.error('Erreur sauvegarde de la biographie:', e)
+    console.error('Erreur sauvegarde de la bio:', e)
     if (handleAuthError(e)) return
     const msg = e?.data?.message
-    errorMessage.value = Array.isArray(msg) ? msg[0] : (msg || 'Erreur lors de la sauvegarde.')
-    toast.error(errorMessage.value)
+    const message: string = Array.isArray(msg) ? msg[0] : (msg || 'Erreur lors de la sauvegarde.')
+    errorMessage.value = message
+    toast.error(message)
   } finally {
     isSubmitting.value = false
   }
@@ -71,7 +72,7 @@ const labelClass =
     <div v-if="isLoading" class="flex flex-col items-center justify-center py-12">
       <font-awesome-icon icon="fa-solid fa-spinner" class="animate-spin text-2xl text-repae-blue-500 mb-3" />
       <span class="text-repae-gray-500 dark:text-repae-gray-400 font-brand text-sm">
-        Chargement de votre biographie...
+        Chargement de votre bio...
       </span>
     </div>
 
@@ -86,10 +87,10 @@ const labelClass =
       </div>
 
       <div>
-        <label for="about-biographie" :class="labelClass">Biographie</label>
+        <label for="about-bio" :class="labelClass">Biographie</label>
         <textarea
-          id="about-biographie"
-          v-model="biographie"
+          id="about-bio"
+          v-model="bio"
           rows="8"
           :maxlength="MAX_LENGTH"
           placeholder="Présentez votre parcours, vos domaines d'expertise et ce qui vous motive."
@@ -103,7 +104,7 @@ const labelClass =
             class="text-xs font-brand"
             :class="remaining <= 50 ? 'text-amber-600 dark:text-amber-400' : 'text-repae-gray-500 dark:text-repae-gray-400'"
           >
-            {{ biographie.length }} / {{ MAX_LENGTH }} caractères
+            {{ bio.length }} / {{ MAX_LENGTH }} caractères
           </p>
         </div>
       </div>

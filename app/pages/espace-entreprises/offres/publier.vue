@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import type { OffreFormData } from '~/components/espace-entreprises/offres/Form.vue'
+import type { JobOfferFormData } from '~/components/espace-entreprises/offres/Form.vue'
+import { contractTypeConfig } from '~/utils/labels'
+import { educationLevelConfig, experienceLevelConfig, formatSalary, workModeConfig } from '~/utils/job-labels'
 
 definePageMeta({
   layout: 'espace-entreprises',
@@ -13,15 +15,26 @@ useHead({
 const router = useRouter()
 const isSuccess = ref(false)
 const showPreview = ref(false)
-const previewData = ref<OffreFormData | null>(null)
+const previewData = ref<JobOfferFormData | null>(null)
 
-const handleSubmit = (data: OffreFormData) => {
-  console.log('Offre publiee:', data)
+const previewSalary = computed(() =>
+  previewData.value
+    ? formatSalary({
+        salaryMin: previewData.value.salaryMin,
+        salaryMax: previewData.value.salaryMax,
+        currency: previewData.value.currency,
+        salaryPeriod: 'MONTH'
+      })
+    : null
+)
+
+const handleSubmit = (data: JobOfferFormData) => {
+  console.log('Offre publiée :', data)
   isSuccess.value = true
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-const handlePreview = (data: OffreFormData) => {
+const handlePreview = (data: JobOfferFormData) => {
   previewData.value = data
   showPreview.value = true
 }
@@ -65,10 +78,10 @@ const publishNewOffer = () => {
         <font-awesome-icon icon="fa-solid fa-check" class="text-4xl text-emerald-500" />
       </div>
       <h2 class="text-2xl font-bold font-brand text-repae-gray-900 dark:text-white mb-2">
-        Offre publiee avec succes !
+        Offre publiée avec succès !
       </h2>
       <p class="text-repae-gray-500 dark:text-repae-gray-400 mb-8 max-w-md mx-auto">
-        Votre offre d'emploi est maintenant visible par les professionnels IT de notre reseau. Vous recevrez une notification pour chaque nouvelle candidature.
+        Votre offre d'emploi est maintenant visible par les professionnels IT de notre réseau. Vous recevrez une notification pour chaque nouvelle candidature.
       </p>
       <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
         <button
@@ -114,7 +127,7 @@ const publishNewOffer = () => {
           <!-- Modal header -->
           <div class="sticky top-0 bg-white dark:bg-repae-gray-800 border-b border-gray-200 dark:border-repae-gray-700 p-4 flex items-center justify-between">
             <h3 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white">
-              Apercu de l'offre
+              Aperçu de l'offre
             </h3>
             <button
               type="button"
@@ -130,50 +143,40 @@ const publishNewOffer = () => {
             <!-- Titre et type -->
             <div>
               <h4 class="text-xl font-bold font-brand text-repae-gray-900 dark:text-white mb-2">
-                {{ previewData.titre || 'Titre du poste' }}
+                {{ previewData.title || 'Titre du poste' }}
               </h4>
               <div class="flex flex-wrap items-center gap-2">
                 <span
-                  v-if="previewData.type_contrat"
+                  v-if="previewData.contractType"
                   class="px-3 py-1 bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 rounded-full text-sm font-medium"
                 >
-                  {{ previewData.type_contrat.toUpperCase() }}
+                  {{ contractTypeConfig[previewData.contractType].label }}
                 </span>
                 <span
-                  v-if="previewData.mode_remote"
+                  v-if="previewData.workMode"
                   class="px-3 py-1 bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 rounded-full text-sm font-medium"
                 >
-                  {{ previewData.mode_remote === 'full_remote' ? 'Full Remote' : previewData.mode_remote === 'hybride' ? 'Hybride' : 'Presentiel' }}
+                  {{ workModeConfig[previewData.workMode].label }}
                 </span>
                 <span
-                  v-if="previewData.niveau_experience"
+                  v-if="previewData.experienceLevel"
                   class="px-3 py-1 bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-400 rounded-full text-sm font-medium"
                 >
-                  {{ previewData.niveau_experience }}
+                  {{ experienceLevelConfig[previewData.experienceLevel].label }}
                 </span>
               </div>
             </div>
 
             <!-- Localisation -->
-            <div v-if="previewData.ville" class="flex items-center gap-2 text-repae-gray-500 dark:text-repae-gray-400">
+            <div v-if="previewData.city" class="flex items-center gap-2 text-repae-gray-500 dark:text-repae-gray-400">
               <font-awesome-icon icon="fa-solid fa-map-marker-alt" />
-              <span>{{ previewData.ville }}, {{ previewData.pays }}</span>
+              <span>{{ previewData.city }}, {{ previewData.country }}</span>
             </div>
 
             <!-- Salaire -->
-            <div v-if="previewData.salaire_min || previewData.salaire_max" class="flex items-center gap-2 text-repae-gray-500 dark:text-repae-gray-400">
+            <div v-if="previewSalary" class="flex items-center gap-2 text-repae-gray-500 dark:text-repae-gray-400">
               <font-awesome-icon icon="fa-solid fa-money-bill-wave" />
-              <span>
-                <template v-if="previewData.salaire_min && previewData.salaire_max">
-                  {{ previewData.salaire_min.toLocaleString() }} - {{ previewData.salaire_max.toLocaleString() }} {{ previewData.devise }}
-                </template>
-                <template v-else-if="previewData.salaire_min">
-                  A partir de {{ previewData.salaire_min.toLocaleString() }} {{ previewData.devise }}
-                </template>
-                <template v-else>
-                  Jusqu'a {{ previewData.salaire_max?.toLocaleString() }} {{ previewData.devise }}
-                </template>
-              </span>
+              <span>{{ previewSalary }}</span>
             </div>
 
             <!-- Description -->
@@ -186,24 +189,24 @@ const publishNewOffer = () => {
               </p>
             </div>
 
-            <!-- Profil recherche -->
-            <div v-if="previewData.profil_recherche">
+            <!-- Profil recherché -->
+            <div v-if="previewData.candidateProfile">
               <h5 class="font-semibold font-brand text-repae-gray-900 dark:text-white mb-2">
-                Profil recherche
+                Profil recherché
               </h5>
               <p class="text-repae-gray-600 dark:text-repae-gray-400 whitespace-pre-line">
-                {{ previewData.profil_recherche }}
+                {{ previewData.candidateProfile }}
               </p>
             </div>
 
-            <!-- Competences -->
-            <div v-if="previewData.competences_requises.length > 0 && previewData.competences_requises[0]">
+            <!-- Compétences -->
+            <div v-if="previewData.requiredSkillNames.length > 0 && previewData.requiredSkillNames[0]">
               <h5 class="font-semibold font-brand text-repae-gray-900 dark:text-white mb-2">
-                Competences requises
+                Compétences requises
               </h5>
               <div class="flex flex-wrap gap-2">
                 <span
-                  v-for="comp in previewData.competences_requises.filter(c => c)"
+                  v-for="comp in previewData.requiredSkillNames.filter(c => c)"
                   :key="comp"
                   class="px-3 py-1 bg-gray-100 dark:bg-repae-gray-700 text-repae-gray-700 dark:text-repae-gray-300 rounded-full text-sm"
                 >
@@ -212,20 +215,20 @@ const publishNewOffer = () => {
               </div>
             </div>
 
-            <!-- Niveau d'etudes -->
-            <div v-if="previewData.niveau_etudes">
+            <!-- Niveau d'études -->
+            <div v-if="previewData.requiredEducationLevel">
               <h5 class="font-semibold font-brand text-repae-gray-900 dark:text-white mb-2">
-                Niveau d'etudes requis
+                Niveau d'études requis
               </h5>
               <p class="text-repae-gray-600 dark:text-repae-gray-400">
-                {{ previewData.niveau_etudes }}
+                {{ educationLevelConfig[previewData.requiredEducationLevel].label }}
               </p>
             </div>
 
             <!-- Date limite -->
-            <div v-if="previewData.date_expiration" class="flex items-center gap-2 text-repae-gray-500 dark:text-repae-gray-400">
+            <div v-if="previewData.applicationDeadline" class="flex items-center gap-2 text-repae-gray-500 dark:text-repae-gray-400">
               <font-awesome-icon icon="fa-solid fa-calendar" />
-              <span>Date limite : {{ new Date(previewData.date_expiration).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) }}</span>
+              <span>Date limite : {{ new Date(previewData.applicationDeadline).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) }}</span>
             </div>
           </div>
 
@@ -236,7 +239,7 @@ const publishNewOffer = () => {
               class="w-full px-6 py-3 bg-gray-100 dark:bg-repae-gray-700 text-repae-gray-600 dark:text-repae-gray-300 hover:bg-gray-200 dark:hover:bg-repae-gray-600 font-medium font-brand rounded-xl transition-colors cursor-pointer"
               @click="closePreview"
             >
-              Fermer l'apercu
+              Fermer l'aperçu
             </button>
           </div>
         </div>

@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import type { Formation, Certification } from '~/data/espace-entreprises/profils-it-details'
+import type { EducationItem } from '~/composables/useIdentityApi'
+import type { ItCertification } from '~/data/espace-entreprises/profils-it-details'
+import { formatMonthYear } from '~/utils/profile'
 
-const props = defineProps<{
-  formations: Formation[]
-  certifications: Certification[]
+defineProps<{
+  educations: EducationItem[]
+  /** HORS BACKEND */
+  certifications: ItCertification[]
 }>()
 
-const formatDate = (dateStr: string) => {
-  const [year, month] = dateStr.split('-')
-  const months = ['Janvier', 'Fevrier', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Aout', 'Septembre', 'Octobre', 'Novembre', 'Decembre']
-  return `${months[parseInt(month) - 1]} ${year}`
-}
+const graduationYear = (education: EducationItem): string =>
+  education.endDate ? String(new Date(education.endDate).getUTCFullYear()) : 'En cours'
 </script>
 
 <template>
@@ -24,8 +24,8 @@ const formatDate = (dateStr: string) => {
 
       <div class="space-y-4">
         <div
-          v-for="formation in formations"
-          :key="formation.id"
+          v-for="education in educations"
+          :key="education.id"
           class="flex items-start gap-4 p-4 bg-gray-50 dark:bg-repae-gray-900 rounded-xl"
         >
           <div class="w-12 h-12 bg-emerald-100 dark:bg-emerald-500/20 rounded-xl flex items-center justify-center flex-shrink-0">
@@ -33,19 +33,25 @@ const formatDate = (dateStr: string) => {
           </div>
           <div class="flex-1">
             <h3 class="font-semibold font-brand text-repae-gray-900 dark:text-white">
-              {{ formation.diplome }}
+              {{ education.degree }}
             </h3>
+            <p
+              v-if="education.fieldOfStudy && education.fieldOfStudy !== education.degree"
+              class="text-sm text-repae-gray-700 dark:text-repae-gray-300"
+            >
+              {{ education.fieldOfStudy }}
+            </p>
             <p class="text-emerald-600 dark:text-emerald-400">
-              {{ formation.etablissement }}
+              {{ education.schoolName }}
             </p>
             <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400 mt-1">
-              {{ formation.ville }}, {{ formation.pays }} - {{ formation.annee_obtention }}
+              <template v-if="education.schoolAddress">{{ education.schoolAddress }} - </template>{{ graduationYear(education) }}
             </p>
             <span
-              v-if="formation.mention"
+              v-if="education.grade"
               class="inline-flex items-center px-2 py-0.5 bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 rounded text-xs mt-2"
             >
-              Mention {{ formation.mention }}
+              Mention {{ education.grade }}
             </span>
           </div>
         </div>
@@ -70,15 +76,15 @@ const formatDate = (dateStr: string) => {
           </div>
           <div class="flex-1 min-w-0">
             <h3 class="font-medium text-repae-gray-900 dark:text-white text-sm">
-              {{ cert.nom }}
+              {{ cert.name }}
             </h3>
             <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400">
-              {{ cert.organisme }}
+              {{ cert.issuer }}
             </p>
             <p class="text-xs text-repae-gray-400 mt-1">
-              Obtenue : {{ formatDate(cert.date_obtention) }}
-              <span v-if="cert.date_expiration" class="ml-2">
-                (Expire : {{ formatDate(cert.date_expiration) }})
+              Obtenue : {{ formatMonthYear(cert.issuedAt, 'long') }}
+              <span v-if="cert.expiresAt" class="ml-2">
+                (Expire : {{ formatMonthYear(cert.expiresAt, 'long') }})
               </span>
             </p>
           </div>

@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import type { UserProfile } from '@/data/espace-it/user-profile'
+import type { AlumniItem } from '~/composables/useIdentityApi'
 
-defineProps<{
-  profile: UserProfile
+const props = defineProps<{
+  alumni: AlumniItem
 }>()
+
+const location = computed(() => [props.alumni.city, props.alumni.country].filter(Boolean).join(', '))
+const memberSince = computed(() =>
+  new Date(props.alumni.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+)
 
 defineEmits<{
   edit: []
@@ -27,7 +32,7 @@ defineEmits<{
 
     <div class="space-y-4">
       <!-- Email -->
-      <div class="flex items-start gap-3">
+      <div v-if="alumni.email" class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-xl bg-repae-blue-100 dark:bg-repae-blue-500/20 flex items-center justify-center flex-shrink-0">
           <font-awesome-icon icon="fa-solid fa-envelope" class="text-repae-blue-500" />
         </div>
@@ -36,16 +41,16 @@ defineEmits<{
             Email
           </p>
           <a
-            :href="`mailto:${profile.email}`"
+            :href="`mailto:${alumni.email}`"
             class="text-repae-gray-900 dark:text-white font-brand hover:text-repae-blue-500 dark:hover:text-repae-blue-400 transition-colors"
           >
-            {{ profile.email }}
+            {{ alumni.email }}
           </a>
         </div>
       </div>
 
       <!-- Phone -->
-      <div class="flex items-start gap-3">
+      <div v-if="alumni.phoneNumber" class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-xl bg-green-100 dark:bg-green-500/20 flex items-center justify-center flex-shrink-0">
           <font-awesome-icon icon="fa-solid fa-phone" class="text-green-500" />
         </div>
@@ -54,16 +59,16 @@ defineEmits<{
             Téléphone
           </p>
           <a
-            :href="`tel:${profile.telephone}`"
+            :href="`tel:${alumni.phoneNumber}`"
             class="text-repae-gray-900 dark:text-white font-brand hover:text-repae-blue-500 dark:hover:text-repae-blue-400 transition-colors"
           >
-            {{ profile.telephone }}
+            {{ alumni.phoneNumber }}
           </a>
         </div>
       </div>
 
       <!-- Location -->
-      <div class="flex items-start gap-3">
+      <div v-if="location || alumni.address" class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-500/20 flex items-center justify-center flex-shrink-0">
           <font-awesome-icon icon="fa-solid fa-map-marker-alt" class="text-purple-500" />
         </div>
@@ -71,20 +76,20 @@ defineEmits<{
           <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400 font-brand uppercase tracking-wide">
             Localisation
           </p>
-          <p class="text-repae-gray-900 dark:text-white font-brand">
-            {{ profile.ville }}, {{ profile.pays }}
+          <p v-if="location" class="text-repae-gray-900 dark:text-white font-brand">
+            {{ location }}
           </p>
           <p
-            v-if="profile.adresse"
+            v-if="alumni.address"
             class="text-sm text-repae-gray-500 dark:text-repae-gray-400 font-brand"
           >
-            {{ profile.adresse }}
+            {{ alumni.address }}
           </p>
         </div>
       </div>
 
       <!-- Website -->
-      <div v-if="profile.site_web" class="flex items-start gap-3">
+      <div v-if="alumni.portfolioUrl" class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-xl bg-orange-100 dark:bg-orange-500/20 flex items-center justify-center flex-shrink-0">
           <font-awesome-icon icon="fa-solid fa-globe" class="text-orange-500" />
         </div>
@@ -93,12 +98,12 @@ defineEmits<{
             Site web
           </p>
           <a
-            :href="profile.site_web"
+            :href="alumni.portfolioUrl"
             target="_blank"
             rel="noopener noreferrer"
             class="text-repae-blue-500 hover:text-repae-blue-600 font-brand transition-colors"
           >
-            {{ profile.site_web.replace('https://', '') }}
+            {{ alumni.portfolioUrl.replace('https://', '') }}
           </a>
         </div>
       </div>
@@ -107,7 +112,7 @@ defineEmits<{
     <!-- Member since -->
     <div class="mt-6 pt-4 border-t border-gray-100 dark:border-repae-gray-700">
       <p class="text-xs text-repae-gray-400 dark:text-repae-gray-500 font-brand text-center">
-        Membre depuis {{ new Date(profile.date_inscription).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) }}
+        Membre depuis {{ memberSince }}
       </p>
     </div>
   </div>

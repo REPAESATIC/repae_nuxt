@@ -1,8 +1,23 @@
-<script setup>
-import { jobOffers as jobOffersData } from '@/data/jobs'
+<script setup lang="ts">
+import type { JobOffer } from '~/types/job'
+import { contractTypeConfig } from '~/utils/labels'
+import { experienceLevelConfig } from '~/utils/job-labels'
+import { jobOffersList } from '~/data/jobs/job-offers'
 
-// Job offers data (imported from external file)
-const jobOffers = ref(jobOffersData)
+// Les 4 offres publiées les plus récentes
+const jobOffers = computed<JobOffer[]>(() =>
+  jobOffersList
+    .filter(offer => offer.status === 'PUBLISHED')
+    .sort((a, b) => (b.publishedAt ?? b.createdAt).localeCompare(a.publishedAt ?? a.createdAt))
+    .slice(0, 4)
+)
+
+// « CDI - Senior » (le niveau n'est affiché que s'il est renseigné)
+const contractAndLevel = (offer: JobOffer): string =>
+  [
+    contractTypeConfig[offer.contractType].label,
+    offer.experienceLevel ? experienceLevelConfig[offer.experienceLevel].label : null
+  ].filter(Boolean).join(' - ')
 </script>
 
 <template>
@@ -25,7 +40,7 @@ const jobOffers = ref(jobOffersData)
           >
           <div class="p-6 text-white relative">
             <div class="rounded-md overflow-hidden bg-amber-700 flex items-start justify-center mb-4 absolute -top-12 left-1/2 transform -translate-x-1/2">
-              <img class="max-h-32 object-cover" src="/image/exemples/tech-logo.jpg" :alt="job.company">
+              <img class="max-h-32 object-cover" src="/image/exemples/tech-logo.jpg" :alt="job.company.name">
             </div>
 
             <h3 class="text-xl font-bold dark:text-white font-brand mb-2 mt-12">
@@ -35,20 +50,20 @@ const jobOffers = ref(jobOffersData)
             <div class="space-y-2 mb-4">
               <p class="text-sm dark:text-repae-gray-300 font-brand flex items-center">
                 <font-awesome-icon icon="fa-solid fa-building" class="mr-2" />
-                {{ job.company }}
+                {{ job.company.name }}
               </p>
               <p class="text-sm dark:text-repae-gray-300 font-brand flex items-center">
                 <font-awesome-icon icon="fa-solid fa-map-marker-alt" class="mr-2 shrink-0" />
-                <span class="wrap-break-word">{{ job.location }}</span>
+                <span class="wrap-break-word">{{ job.city }}, {{ job.country }}</span>
               </p>
               <p class="text-sm dark:text-repae-gray-300 font-brand flex items-center">
                 <font-awesome-icon icon="fa-solid fa-briefcase" class="mr-2" />
-                {{ job.type }} - {{ job.level }}
+                {{ contractAndLevel(job) }}
               </p>
             </div>
 
-            <p class="text-sm dark:text-repae-gray-400 font-brand mb-4">
-              {{ job.description }}
+            <p v-if="job.summary" class="text-sm dark:text-repae-gray-400 font-brand mb-4 line-clamp-3">
+              {{ job.summary }}
             </p>
 
             <button class="w-full cursor-pointer bg-repae-blue-500 hover:bg-repae-blue-600 dark:bg-repae-blue-400 dark:hover:bg-repae-blue-300 text-white font-brand font-medium py-2 rounded-lg transition-colors">

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { ProjetPortfolio } from '@/data/espace-it/portfolio'
-import type { CreateProjectPayload } from '@/composables/useIdentityApi'
+import type { CreateProjectPayload, ProjectItem } from '@/composables/useIdentityApi'
+import { isoToMonthInput, monthInputToIso } from '~/utils/profile'
 
 const props = defineProps<{
-  projets: ProjetPortfolio[]
+  projects: ProjectItem[]
   alumniId: string
 }>()
 
@@ -12,7 +12,6 @@ const emit = defineEmits<{
 }>()
 
 const { createProject, updateProject, deleteProject } = useIdentityApi()
-const { monthToIsoDate } = useProfileAdapter()
 const toast = useToast()
 
 const showForm = ref(false)
@@ -20,21 +19,22 @@ const editingId = ref<string | null>(null)
 const isSaving = ref(false)
 const deletingId = ref<string | null>(null)
 
+// Champs nommés comme `CreateProjectPayload` ; `endMonth` au format `<input type="month">`
 const form = reactive({
-  titre: '',
+  title: '',
   description: '',
   client: '',
-  date_realisation: '',
-  url_demo: '',
+  endMonth: '',
+  projectUrl: '',
   imageFile: null as File | null,
 })
 
 const resetForm = () => {
-  form.titre = ''
+  form.title = ''
   form.description = ''
   form.client = ''
-  form.date_realisation = ''
-  form.url_demo = ''
+  form.endMonth = ''
+  form.projectUrl = ''
   form.imageFile = null
   editingId.value = null
   showForm.value = false
@@ -45,19 +45,19 @@ const openAdd = () => {
   showForm.value = true
 }
 
-const openEdit = (projet: ProjetPortfolio) => {
-  form.titre = projet.titre
-  form.description = projet.description
-  form.client = projet.client || ''
-  form.date_realisation = projet.date_realisation
-  form.url_demo = projet.url_demo || ''
+const openEdit = (project: ProjectItem) => {
+  form.title = project.title
+  form.description = project.description
+  form.client = project.client || ''
+  form.endMonth = isoToMonthInput(project.endDate)
+  form.projectUrl = project.projectUrl || ''
   form.imageFile = null
-  editingId.value = projet.id
+  editingId.value = project.id
   showForm.value = true
 }
 
 const isFormValid = computed(() => {
-  return form.titre.trim() && form.description.trim()
+  return form.title.trim() && form.description.trim()
 })
 
 const handleFileChange = (event: Event) => {
@@ -80,11 +80,12 @@ const handleSubmit = async () => {
       if (!editingId.value) {
         formData.append('alumniId', props.alumniId)
       }
-      formData.append('title', form.titre.trim())
+      formData.append('title', form.title.trim())
       formData.append('description', form.description.trim())
       if (form.client.trim()) formData.append('client', form.client.trim())
-      if (form.date_realisation) formData.append('endDate', monthToIsoDate(form.date_realisation))
-      if (form.url_demo.trim()) formData.append('projectUrl', form.url_demo.trim())
+      const endDate = monthInputToIso(form.endMonth)
+      if (endDate) formData.append('endDate', endDate)
+      if (form.projectUrl.trim()) formData.append('projectUrl', form.projectUrl.trim())
       formData.append('file', form.imageFile!)
 
       if (editingId.value) {
@@ -96,19 +97,19 @@ const handleSubmit = async () => {
       }
     } else {
       // JSON sans fichier
-      const payload = {
-        title: form.titre.trim(),
+      const payload: Omit<CreateProjectPayload, 'alumniId'> = {
+        title: form.title.trim(),
         description: form.description.trim(),
         client: form.client.trim() || undefined,
-        endDate: form.date_realisation ? monthToIsoDate(form.date_realisation) : undefined,
-        projectUrl: form.url_demo.trim() || undefined,
+        endDate: monthInputToIso(form.endMonth),
+        projectUrl: form.projectUrl.trim() || undefined,
       }
 
       if (editingId.value) {
         await updateProject(editingId.value, payload)
         toast.success('Projet mis à jour')
       } else {
-        await createProject({ alumniId: props.alumniId, ...payload } as CreateProjectPayload)
+        await createProject({ alumniId: props.alumniId, ...payload })
         toast.success('Projet ajouté')
       }
     }
@@ -123,7 +124,7 @@ const handleSubmit = async () => {
 }
 
 const handleDelete = async (id: string) => {
-  if (!confirm('Supprimer ce projet ?')) return
+  if (!confirm('Supprimer ce project ?')) return
   deletingId.value = id
 
   try {
@@ -142,16 +143,16 @@ const handleDelete = async (id: string) => {
   <div class="space-y-4">
     <!-- Liste des projets existants -->
     <div
-      v-for="projet in projets"
-      :key="projet.id"
+      v-for="project in projects"
+      :key="project.id"
       class="flex items-start gap-3 p-4 bg-gray-50 dark:bg-repae-gray-700/50 rounded-xl"
     >
       <!-- Image miniature -->
       <div class="w-16 h-12 rounded-lg overflow-hidden flex-shrink-0 bg-gray-200 dark:bg-repae-gray-600">
         <img
-          v-if="projet.image_url"
-          :src="projet.image_url"
-          :alt="projet.titre"
+          v-if="project.imageUrl"
+          :src="project.imageUrl"
+          :alt="project.title"
           class="w-full h-full object-cover"
         />
         <div v-else class="w-full h-full flex items-center justify-center">
@@ -160,32 +161,32 @@ const handleDelete = async (id: string) => {
       </div>
       <div class="flex-1 min-w-0">
         <h4 class="font-semibold font-brand text-repae-gray-900 dark:text-white text-sm line-clamp-1">
-          {{ projet.titre }}
+          {{ project.title }}
         </h4>
         <p class="text-sm text-repae-gray-600 dark:text-repae-gray-400 line-clamp-1">
-          {{ projet.description }}
+          {{ project.description }}
         </p>
-        <p v-if="projet.client" class="text-xs text-repae-gray-500 dark:text-repae-gray-400 mt-1">
-          {{ projet.client }}
+        <p v-if="project.client" class="text-xs text-repae-gray-500 dark:text-repae-gray-400 mt-1">
+          {{ project.client }}
         </p>
       </div>
       <div class="flex items-center gap-1 flex-shrink-0">
         <button
           class="p-2 text-repae-gray-400 hover:text-repae-blue-500 transition-colors cursor-pointer rounded-lg hover:bg-white dark:hover:bg-repae-gray-700"
           title="Modifier"
-          @click="openEdit(projet)"
+          @click="openEdit(project)"
         >
           <font-awesome-icon icon="fa-solid fa-pencil-alt" class="text-sm" />
         </button>
         <button
           class="p-2 text-repae-gray-400 hover:text-red-500 transition-colors cursor-pointer rounded-lg hover:bg-white dark:hover:bg-repae-gray-700"
           title="Supprimer"
-          :disabled="deletingId === projet.id"
-          @click="handleDelete(projet.id)"
+          :disabled="deletingId === project.id"
+          @click="handleDelete(project.id)"
         >
           <font-awesome-icon
-            :icon="deletingId === projet.id ? 'fa-solid fa-spinner' : 'fa-solid fa-trash'"
-            :class="{ 'animate-spin': deletingId === projet.id }"
+            :icon="deletingId === project.id ? 'fa-solid fa-spinner' : 'fa-solid fa-trash'"
+            :class="{ 'animate-spin': deletingId === project.id }"
             class="text-sm"
           />
         </button>
@@ -199,7 +200,7 @@ const handleDelete = async (id: string) => {
       @click="openAdd"
     >
       <font-awesome-icon icon="fa-solid fa-plus" />
-      <span class="font-brand text-sm font-medium">Ajouter un projet</span>
+      <span class="font-brand text-sm font-medium">Ajouter un project</span>
     </button>
 
     <!-- Formulaire -->
@@ -216,7 +217,7 @@ const handleDelete = async (id: string) => {
         class="bg-gray-50 dark:bg-repae-gray-700/50 rounded-xl p-5 space-y-4 border border-gray-200 dark:border-repae-gray-600"
       >
         <h4 class="font-semibold font-brand text-repae-gray-900 dark:text-white text-sm">
-          {{ editingId ? 'Modifier le projet' : 'Nouveau projet' }}
+          {{ editingId ? 'Modifier le project' : 'Nouveau project' }}
         </h4>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -226,7 +227,7 @@ const handleDelete = async (id: string) => {
               Titre *
             </label>
             <input
-              v-model="form.titre"
+              v-model="form.title"
               type="text"
               placeholder="Ex: Application de gestion"
               class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent outline-none"
@@ -241,7 +242,7 @@ const handleDelete = async (id: string) => {
             <textarea
               v-model="form.description"
               rows="3"
-              placeholder="Décrivez le projet..."
+              placeholder="Décrivez le project..."
               class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent outline-none resize-none"
             />
           </div>
@@ -265,7 +266,7 @@ const handleDelete = async (id: string) => {
               Date de réalisation
             </label>
             <input
-              v-model="form.date_realisation"
+              v-model="form.endMonth"
               type="month"
               class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent outline-none"
             />
@@ -274,10 +275,10 @@ const handleDelete = async (id: string) => {
           <!-- URL demo -->
           <div class="sm:col-span-2">
             <label class="block text-sm font-medium text-repae-gray-700 dark:text-repae-gray-300 mb-1">
-              URL du projet
+              URL du project
             </label>
             <input
-              v-model="form.url_demo"
+              v-model="form.projectUrl"
               type="url"
               placeholder="https://..."
               class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent outline-none"
@@ -287,7 +288,7 @@ const handleDelete = async (id: string) => {
           <!-- Image -->
           <div class="sm:col-span-2">
             <label class="block text-sm font-medium text-repae-gray-700 dark:text-repae-gray-300 mb-1">
-              Image du projet
+              Image du project
             </label>
             <input
               type="file"

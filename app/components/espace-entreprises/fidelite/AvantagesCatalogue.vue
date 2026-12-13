@@ -1,44 +1,43 @@
 <script setup lang="ts">
-import type { Avantage, CategorieAvantage } from '~/data/espace-entreprises/avantages-fidelite'
-import type { BadgeNiveau } from '~/data/espace-entreprises/fidelite'
-import { avantagesList, categoriesConfig } from '~/data/espace-entreprises/avantages-fidelite'
+import type { LoyaltyReward, LoyaltyRewardCategory, LoyaltyTier } from '~/types/loyalty'
+import { loyaltyRewardsMock } from '~/data/espace-entreprises/avantages-fidelite'
+import { loyaltyRewardCategoryConfig } from '~/utils/loyalty-labels'
 
 const props = defineProps<{
-  badgeActuel: BadgeNiveau
-  pointsActuels: number
+  tier: LoyaltyTier
+  pointsBalance: number
 }>()
 
 const emit = defineEmits<{
-  (e: 'redeem', avantage: Avantage): void
+  (e: 'redeem', reward: LoyaltyReward): void
 }>()
 
 // Filter state
-const selectedCategorie = ref<CategorieAvantage | 'all'>('all')
+const selectedCategory = ref<LoyaltyRewardCategory | 'all'>('all')
 const showOnlyAffordable = ref(false)
 
-const filteredAvantages = computed(() => {
-  let result = [...avantagesList]
+const filteredRewards = computed(() => {
+  let result = [...loyaltyRewardsMock]
 
   // Filter by category
-  if (selectedCategorie.value !== 'all') {
-    result = result.filter(a => a.categorie === selectedCategorie.value)
+  if (selectedCategory.value !== 'all') {
+    result = result.filter(r => r.category === selectedCategory.value)
   }
 
   // Filter by affordability
   if (showOnlyAffordable.value) {
-    result = result.filter(a => a.cout_points <= props.pointsActuels)
+    result = result.filter(r => r.pointsCost <= props.pointsBalance)
   }
 
   return result
 })
 
-const categories: { value: CategorieAvantage | 'all'; label: string }[] = [
+const categories: { value: LoyaltyRewardCategory | 'all'; label: string }[] = [
   { value: 'all', label: 'Tous' },
-  { value: 'visibilite', label: 'Visibilite' },
-  { value: 'recrutement', label: 'Recrutement' },
-  { value: 'evenement', label: 'Evenements' },
-  { value: 'support', label: 'Support' },
-  { value: 'exclusif', label: 'Exclusif' }
+  ...(Object.keys(loyaltyRewardCategoryConfig) as LoyaltyRewardCategory[]).map(value => ({
+    value,
+    label: loyaltyRewardCategoryConfig[value].label,
+  })),
 ]
 </script>
 
@@ -55,11 +54,11 @@ const categories: { value: CategorieAvantage | 'all'; label: string }[] = [
             type="button"
             :class="[
               'px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors cursor-pointer',
-              selectedCategorie === cat.value
+              selectedCategory === cat.value
                 ? 'bg-emerald-500 text-white'
                 : 'bg-gray-100 dark:bg-repae-gray-700 text-repae-gray-600 dark:text-repae-gray-300 hover:bg-gray-200 dark:hover:bg-repae-gray-600'
             ]"
-            @click="selectedCategorie = cat.value"
+            @click="selectedCategory = cat.value"
           >
             {{ cat.label }}
           </button>
@@ -82,23 +81,23 @@ const categories: { value: CategorieAvantage | 'all'; label: string }[] = [
     <!-- Results count -->
     <div class="flex items-center justify-between mb-4">
       <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400">
-        {{ filteredAvantages.length }} avantage{{ filteredAvantages.length > 1 ? 's' : '' }} disponible{{ filteredAvantages.length > 1 ? 's' : '' }}
+        {{ filteredRewards.length }} avantage{{ filteredRewards.length > 1 ? 's' : '' }} disponible{{ filteredRewards.length > 1 ? 's' : '' }}
       </p>
       <div class="flex items-center gap-2 text-sm">
         <font-awesome-icon icon="fa-solid fa-coins" class="text-yellow-500" />
-        <span class="font-medium text-repae-gray-900 dark:text-white">{{ pointsActuels }}</span>
+        <span class="font-medium text-repae-gray-900 dark:text-white">{{ pointsBalance }}</span>
         <span class="text-repae-gray-400">points disponibles</span>
       </div>
     </div>
 
     <!-- Advantages grid -->
-    <div v-if="filteredAvantages.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div v-if="filteredRewards.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       <EspaceEntreprisesFideliteAvantageCard
-        v-for="avantage in filteredAvantages"
-        :key="avantage.id"
-        :avantage="avantage"
-        :badge-actuel="badgeActuel"
-        :points-actuels="pointsActuels"
+        v-for="reward in filteredRewards"
+        :key="reward.id"
+        :reward="reward"
+        :tier="tier"
+        :points-balance="pointsBalance"
         @redeem="emit('redeem', $event)"
       />
     </div>
@@ -112,17 +111,17 @@ const categories: { value: CategorieAvantage | 'all'; label: string }[] = [
         <font-awesome-icon icon="fa-solid fa-gift" class="text-2xl text-repae-gray-400" />
       </div>
       <h3 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white mb-2">
-        Aucun avantage trouve
+        Aucun avantage trouvé
       </h3>
       <p class="text-repae-gray-500 dark:text-repae-gray-400 mb-4">
-        Essayez de modifier vos criteres de filtre.
+        Essayez de modifier vos critères de filtre.
       </p>
       <button
         type="button"
         class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg font-medium transition-colors cursor-pointer"
-        @click="selectedCategorie = 'all'; showOnlyAffordable = false"
+        @click="selectedCategory = 'all'; showOnlyAffordable = false"
       >
-        Reinitialiser les filtres
+        Réinitialiser les filtres
       </button>
     </div>
   </div>

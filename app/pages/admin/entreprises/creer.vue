@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { ImageVariants } from '~/types/image'
-import { secteursActivite, entreprisesMock } from '~/data/admin/entreprises'
+import type { CompanySector, CompanySize } from '~/types/company'
+import { partnerCompaniesMock } from '~/data/admin/entreprises'
+import { COMPANY_SECTORS, COMPANY_SIZES, companySectorConfig, companySizeConfig } from '~/utils/company-labels'
 
 definePageMeta({
   layout: 'admin',
@@ -13,17 +15,17 @@ const toast = useToast()
 const loading = ref(false)
 
 const form = reactive({
-  nom: '',
+  name: '',
   description: '',
-  secteur_activite: '',
-  taille: '' as '' | 'startup' | 'pme' | 'grande_entreprise',
-  email_contact: '',
-  telephone: '',
-  site_web: '',
-  adresse: '',
-  ville: '',
-  pays: 'Côte d\'Ivoire',
-  verifie: false,
+  sector: '' as '' | CompanySector,
+  size: '' as '' | CompanySize,
+  contactEmail: '',
+  phoneNumber: '',
+  websiteUrl: '',
+  address: '',
+  city: '',
+  country: 'Côte d\'Ivoire',
+  isVerified: false,
 })
 
 const verificationOptions = [
@@ -74,19 +76,20 @@ const removeImage = () => {
 
 // Submit
 const submit = async () => {
-  if (!form.nom.trim()) {
+  if (!form.name.trim()) {
     toast.warning('Champ requis', 'Le nom de l\'entreprise est obligatoire.')
     return
   }
-  if (!form.secteur_activite) {
+  if (!form.sector) {
     toast.warning('Champ requis', 'Le secteur d\'activité est obligatoire.')
     return
   }
-  if (!form.taille) {
+  if (!form.size) {
     toast.warning('Champ requis', 'La taille de l\'entreprise est obligatoire.')
     return
   }
-  if (!form.email_contact.trim()) {
+  const { sector, size } = form
+  if (!form.contactEmail.trim()) {
     toast.warning('Champ requis', 'L\'email de contact est obligatoire.')
     return
   }
@@ -94,23 +97,28 @@ const submit = async () => {
   loading.value = true
   try {
     await new Promise(resolve => setTimeout(resolve, 500))
-    entreprisesMock.push({
-      id: `ent-${Date.now()}`,
-      nom: form.nom,
-      logo_url: logoPreview.value || '',
-      secteur_activite: form.secteur_activite,
-      taille: form.taille as 'startup' | 'pme' | 'grande_entreprise',
+    const now = new Date().toISOString()
+    partnerCompaniesMock.push({
+      id: crypto.randomUUID(),
+      // Aucun backend : le compte utilisateur de l'entreprise reste à créer (rôle COMPANY absent de UserRole).
+      userId: crypto.randomUUID(),
+      name: form.name,
+      logoUrl: logoPreview.value || null,
+      summary: null,
       description: form.description,
-      site_web: form.site_web,
-      telephone: form.telephone,
-      email_contact: form.email_contact,
-      adresse: form.adresse,
-      ville: form.ville,
-      pays: form.pays,
-      verifie: form.verifie,
-      points_fidelite: 0,
-      badge_recruteur: 'bronze',
-      date_creation: new Date().toISOString().split('T')[0],
+      sector,
+      size,
+      websiteUrl: form.websiteUrl || null,
+      linkedinUrl: null,
+      contactEmail: form.contactEmail,
+      phoneNumber: form.phoneNumber || null,
+      address: form.address || null,
+      city: form.city,
+      country: form.country,
+      countryId: null,
+      isVerified: form.isVerified,
+      createdAt: now,
+      updatedAt: now,
     })
     toast.success('Entreprise créée', 'L\'entreprise a été créée avec succès.')
     router.push('/admin/entreprises')
@@ -155,7 +163,7 @@ onUnmounted(() => {
           Nom de l'entreprise *
         </label>
         <input
-          v-model="form.nom"
+          v-model="form.name"
           type="text"
           placeholder="Nom de l'entreprise"
           class="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 text-repae-gray-900 dark:text-white placeholder:text-repae-gray-400 focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 transition-all"
@@ -169,12 +177,12 @@ onUnmounted(() => {
             Secteur d'activité *
           </label>
           <select
-            v-model="form.secteur_activite"
+            v-model="form.sector"
             class="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 text-repae-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 cursor-pointer transition-all"
           >
             <option value="" disabled>Sélectionner un secteur</option>
-            <option v-for="secteur in secteursActivite" :key="secteur" :value="secteur">
-              {{ secteur }}
+            <option v-for="sector in COMPANY_SECTORS" :key="sector" :value="sector">
+              {{ companySectorConfig[sector].label }}
             </option>
           </select>
         </div>
@@ -184,13 +192,13 @@ onUnmounted(() => {
             Taille *
           </label>
           <select
-            v-model="form.taille"
+            v-model="form.size"
             class="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 text-repae-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 cursor-pointer transition-all"
           >
             <option value="" disabled>Sélectionner la taille</option>
-            <option value="startup">Startup</option>
-            <option value="pme">PME</option>
-            <option value="grande_entreprise">Grande entreprise</option>
+            <option v-for="size in COMPANY_SIZES" :key="size" :value="size">
+              {{ companySizeConfig[size].label }}
+            </option>
           </select>
         </div>
       </div>
@@ -283,7 +291,7 @@ onUnmounted(() => {
             Email de contact *
           </label>
           <input
-            v-model="form.email_contact"
+            v-model="form.contactEmail"
             type="email"
             placeholder="contact@entreprise.ci"
             class="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 text-repae-gray-900 dark:text-white placeholder:text-repae-gray-400 focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 transition-all"
@@ -295,7 +303,7 @@ onUnmounted(() => {
             Téléphone
           </label>
           <input
-            v-model="form.telephone"
+            v-model="form.phoneNumber"
             type="tel"
             placeholder="+225 XX XX XX XX XX"
             class="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 text-repae-gray-900 dark:text-white placeholder:text-repae-gray-400 focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 transition-all"
@@ -309,7 +317,7 @@ onUnmounted(() => {
           Site web
         </label>
         <input
-          v-model="form.site_web"
+          v-model="form.websiteUrl"
           type="url"
           placeholder="https://entreprise.ci"
           class="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 text-repae-gray-900 dark:text-white placeholder:text-repae-gray-400 focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 transition-all"
@@ -323,7 +331,7 @@ onUnmounted(() => {
             Adresse
           </label>
           <input
-            v-model="form.adresse"
+            v-model="form.address"
             type="text"
             placeholder="Adresse de l'entreprise"
             class="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 text-repae-gray-900 dark:text-white placeholder:text-repae-gray-400 focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 transition-all"
@@ -335,7 +343,7 @@ onUnmounted(() => {
             Ville
           </label>
           <input
-            v-model="form.ville"
+            v-model="form.city"
             type="text"
             placeholder="Ville"
             class="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 text-repae-gray-900 dark:text-white placeholder:text-repae-gray-400 focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 transition-all"
@@ -347,7 +355,7 @@ onUnmounted(() => {
             Pays
           </label>
           <input
-            v-model="form.pays"
+            v-model="form.country"
             type="text"
             placeholder="Pays"
             class="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 text-repae-gray-900 dark:text-white placeholder:text-repae-gray-400 focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 transition-all"
@@ -367,11 +375,11 @@ onUnmounted(() => {
             type="button"
             :class="[
               'flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 font-semibold font-brand text-sm transition-all cursor-pointer',
-              form.verifie === opt.value
+              form.isVerified === opt.value
                 ? opt.class
                 : 'border-gray-200 dark:border-repae-gray-700 text-repae-gray-500 dark:text-repae-gray-400 hover:border-gray-300 dark:hover:border-repae-gray-600'
             ]"
-            @click="form.verifie = opt.value"
+            @click="form.isVerified = opt.value"
           >
             <font-awesome-icon :icon="opt.icon" />
             {{ opt.label }}

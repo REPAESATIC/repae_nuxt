@@ -3,13 +3,17 @@ import type { MapCountryData } from '~/composables/useAlumniMap'
 // Pays principal (siège)
 export const mainCountry = 'ci'
 
-// Données mock de fallback (utilisées si l'API identity-service est indisponible)
+// Jeu de repli INDICATIF (pas des chiffres réels), utilisé quand `GET /alumnis` ne renvoie
+// rien : API injoignable ou visiteur anonyme (la route exige un JWT). `useAlumniMap` expose
+// alors `isIndicative = true` et la carte affiche la mention « Données indicatives ».
+// Ordre de grandeur aligné sur le réseau (~500 alumni, total = 500). Aucun seed de départements
+// n'existant dans identity-service, les intitulés restent génériques.
 export const alumniData: Record<string, MapCountryData> = {
   ci: {
     id: 'ci',
     country: 'Côte d\'Ivoire',
     mainCity: 'Abidjan',
-    alumniCount: 850,
+    alumniCount: 405,
     topSkills: ['Développement Web', 'Réseaux', 'Cybersécurité', 'Cloud Computing', 'Data Science'],
     departments: ['Informatique', 'Télécoms', 'Digital'],
     alumni: [],
@@ -18,7 +22,7 @@ export const alumniData: Record<string, MapCountryData> = {
     id: 'fr',
     country: 'France',
     mainCity: 'Paris',
-    alumniCount: 45,
+    alumniCount: 25,
     topSkills: ['Cloud Computing', 'DevOps', 'Intelligence Artificielle'],
     departments: ['Informatique', 'Télécoms'],
     alumni: [],
@@ -27,7 +31,7 @@ export const alumniData: Record<string, MapCountryData> = {
     id: 'ma',
     country: 'Maroc',
     mainCity: 'Casablanca',
-    alumniCount: 35,
+    alumniCount: 18,
     topSkills: ['Développement Web', 'Réseaux', 'Sécurité'],
     departments: ['Informatique', 'Télécoms'],
     alumni: [],
@@ -36,7 +40,7 @@ export const alumniData: Record<string, MapCountryData> = {
     id: 'sn',
     country: 'Sénégal',
     mainCity: 'Dakar',
-    alumniCount: 28,
+    alumniCount: 14,
     topSkills: ['Télécoms', 'Réseaux', 'Développement Mobile'],
     departments: ['Télécoms', 'Informatique'],
     alumni: [],
@@ -45,7 +49,7 @@ export const alumniData: Record<string, MapCountryData> = {
     id: 'tn',
     country: 'Tunisie',
     mainCity: 'Tunis',
-    alumniCount: 22,
+    alumniCount: 11,
     topSkills: ['Développement Web', 'Réseaux', 'Cloud'],
     departments: ['Informatique', 'Télécoms'],
     alumni: [],
@@ -54,7 +58,7 @@ export const alumniData: Record<string, MapCountryData> = {
     id: 'ca',
     country: 'Canada',
     mainCity: 'Montréal',
-    alumniCount: 18,
+    alumniCount: 10,
     topSkills: ['Intelligence Artificielle', 'Cloud', 'DevOps'],
     departments: ['Informatique'],
     alumni: [],
@@ -63,7 +67,7 @@ export const alumniData: Record<string, MapCountryData> = {
     id: 'be',
     country: 'Belgique',
     mainCity: 'Bruxelles',
-    alumniCount: 12,
+    alumniCount: 6,
     topSkills: ['Cybersécurité', 'Réseaux', 'Cloud'],
     departments: ['Informatique', 'Télécoms'],
     alumni: [],
@@ -72,7 +76,7 @@ export const alumniData: Record<string, MapCountryData> = {
     id: 'cm',
     country: 'Cameroun',
     mainCity: 'Douala',
-    alumniCount: 10,
+    alumniCount: 5,
     topSkills: ['Télécoms', 'Réseaux', 'Développement Web'],
     departments: ['Télécoms', 'Informatique'],
     alumni: [],
@@ -81,7 +85,7 @@ export const alumniData: Record<string, MapCountryData> = {
     id: 'us',
     country: 'États-Unis',
     mainCity: 'New York',
-    alumniCount: 8,
+    alumniCount: 4,
     topSkills: ['Data Science', 'Cloud', 'Intelligence Artificielle'],
     departments: ['Informatique'],
     alumni: [],
@@ -90,7 +94,7 @@ export const alumniData: Record<string, MapCountryData> = {
     id: 'ch',
     country: 'Suisse',
     mainCity: 'Genève',
-    alumniCount: 6,
+    alumniCount: 2,
     topSkills: ['Cybersécurité', 'Réseaux', 'Cloud'],
     departments: ['Informatique', 'Télécoms'],
     alumni: [],

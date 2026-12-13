@@ -1,68 +1,67 @@
 <script setup lang="ts">
-import type { TypeContrat, NiveauExperience, ModeRemote } from '~/data/espace-it/offres'
-import {
-  contratConfig,
-  experienceConfig,
-  remoteConfig,
-  offresList,
-  getVillesUniques
-} from '~/data/espace-it/offres'
+import type { ExperienceLevel, JobContractType, WorkMode } from '~/types/job'
+import { contractTypeConfig } from '~/utils/labels'
+import { experienceLevelConfig, workModeConfig } from '~/utils/job-labels'
+import { jobOffersList } from '~/data/jobs/job-offers'
 
-interface Filters {
+export interface JobOfferFilters {
   search: string
-  type_contrat: TypeContrat | null
-  niveau_experience: NiveauExperience | null
-  mode_remote: ModeRemote | null
-  ville: string | null
+  contractType: JobContractType | null
+  experienceLevel: ExperienceLevel | null
+  workMode: WorkMode | null
+  city: string | null
 }
 
 const props = defineProps<{
-  filters: Filters
+  filters: JobOfferFilters
   totalResults: number
 }>()
 
 const emit = defineEmits<{
-  (e: 'update:filters', filters: Filters): void
+  (e: 'update:filters', filters: JobOfferFilters): void
   (e: 'reset'): void
 }>()
 
-// Liste des villes uniques
-const villes = computed(() => getVillesUniques(offresList))
+// Liste des villes uniques des offres publiées
+const villes = computed(() =>
+  [...new Set(jobOffersList.filter(o => o.status === 'PUBLISHED').map(o => o.city))].sort()
+)
 
-// Types de contrat pour le select
-const typesContrat = Object.entries(contratConfig).map(([value, config]) => ({
-  value: value as TypeContrat,
-  label: config.label
+// Types de contrat proposés pour le filtre
+const FILTER_CONTRACT_TYPES: JobContractType[] = ['CDI', 'CDD', 'INTERNSHIP', 'ALTERNATION', 'FREELANCE', 'CONSULTANT']
+const typesContrat = FILTER_CONTRACT_TYPES.map(value => ({
+  value,
+  label: contractTypeConfig[value].label
 }))
 
 // Niveaux d'expérience pour le select
-const niveauxExperience = Object.entries(experienceConfig).map(([value, config]) => ({
-  value: value as NiveauExperience,
-  label: `${config.label} (${config.annees})`
+const niveauxExperience = (Object.keys(experienceLevelConfig) as ExperienceLevel[]).map(value => ({
+  value,
+  label: `${experienceLevelConfig[value].label} (${experienceLevelConfig[value].years})`
 }))
 
-// Modes remote pour le select
-const modesRemote = Object.entries(remoteConfig).map(([value, config]) => ({
-  value: value as ModeRemote,
-  label: config.label
+// Modes de travail pour le filtre
+const modesRemote = (Object.keys(workModeConfig) as WorkMode[]).map(value => ({
+  value,
+  label: workModeConfig[value].label
 }))
 
 // Check if any filter is active
 const hasActiveFilters = computed(() => {
   return props.filters.search ||
-    props.filters.type_contrat ||
-    props.filters.niveau_experience ||
-    props.filters.mode_remote ||
-    props.filters.ville
+    props.filters.contractType ||
+    props.filters.experienceLevel ||
+    props.filters.workMode ||
+    props.filters.city
 })
 
 // Update individual filter
-const updateFilter = <K extends keyof Filters>(key: K, value: Filters[K]) => {
+const updateFilter = <K extends keyof JobOfferFilters>(key: K, value: JobOfferFilters[K]) => {
   emit('update:filters', { ...props.filters, [key]: value })
 }
 
 // Remove single filter
-const removeFilter = (key: keyof Filters) => {
+const removeFilter = (key: keyof JobOfferFilters) => {
   const newFilters = { ...props.filters }
   if (key === 'search') {
     newFilters.search = ''
@@ -103,9 +102,9 @@ const removeFilter = (key: keyof Filters) => {
           Type de contrat
         </label>
         <select
-          :value="filters.type_contrat || ''"
+          :value="filters.contractType || ''"
           class="w-full px-3 py-2.5 bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 rounded-xl text-sm text-repae-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-repae-blue-500/20 focus:border-repae-blue-500 transition-colors cursor-pointer appearance-none"
-          @change="updateFilter('type_contrat', ($event.target as HTMLSelectElement).value as TypeContrat || null)"
+          @change="updateFilter('contractType', ($event.target as HTMLSelectElement).value as JobContractType || null)"
         >
           <option value="">Tous les contrats</option>
           <option v-for="type in typesContrat" :key="type.value" :value="type.value">
@@ -120,9 +119,9 @@ const removeFilter = (key: keyof Filters) => {
           Expérience
         </label>
         <select
-          :value="filters.niveau_experience || ''"
+          :value="filters.experienceLevel || ''"
           class="w-full px-3 py-2.5 bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 rounded-xl text-sm text-repae-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-repae-blue-500/20 focus:border-repae-blue-500 transition-colors cursor-pointer appearance-none"
-          @change="updateFilter('niveau_experience', ($event.target as HTMLSelectElement).value as NiveauExperience || null)"
+          @change="updateFilter('experienceLevel', ($event.target as HTMLSelectElement).value as ExperienceLevel || null)"
         >
           <option value="">Tous niveaux</option>
           <option v-for="niveau in niveauxExperience" :key="niveau.value" :value="niveau.value">
@@ -137,9 +136,9 @@ const removeFilter = (key: keyof Filters) => {
           Ville
         </label>
         <select
-          :value="filters.ville || ''"
+          :value="filters.city || ''"
           class="w-full px-3 py-2.5 bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 rounded-xl text-sm text-repae-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-repae-blue-500/20 focus:border-repae-blue-500 transition-colors cursor-pointer appearance-none"
-          @change="updateFilter('ville', ($event.target as HTMLSelectElement).value || null)"
+          @change="updateFilter('city', ($event.target as HTMLSelectElement).value || null)"
         >
           <option value="">Toutes les villes</option>
           <option v-for="ville in villes" :key="ville" :value="ville">
@@ -161,11 +160,11 @@ const removeFilter = (key: keyof Filters) => {
             <button
               :class="[
                 'px-3 py-1.5 text-xs font-medium font-brand rounded-lg transition-colors cursor-pointer',
-                !filters.mode_remote
+                !filters.workMode
                   ? 'bg-repae-blue-500 text-white'
                   : 'bg-gray-100 dark:bg-repae-gray-700 text-repae-gray-600 dark:text-repae-gray-400 hover:bg-gray-200 dark:hover:bg-repae-gray-600'
               ]"
-              @click="updateFilter('mode_remote', null)"
+              @click="updateFilter('workMode', null)"
             >
               Tous
             </button>
@@ -174,11 +173,11 @@ const removeFilter = (key: keyof Filters) => {
               :key="mode.value"
               :class="[
                 'px-3 py-1.5 text-xs font-medium font-brand rounded-lg transition-colors cursor-pointer flex items-center gap-1.5',
-                filters.mode_remote === mode.value
+                filters.workMode === mode.value
                   ? 'bg-repae-blue-500 text-white'
                   : 'bg-gray-100 dark:bg-repae-gray-700 text-repae-gray-600 dark:text-repae-gray-400 hover:bg-gray-200 dark:hover:bg-repae-gray-600'
               ]"
-              @click="updateFilter('mode_remote', mode.value)"
+              @click="updateFilter('workMode', mode.value)"
             >
               {{ mode.label }}
             </button>
@@ -217,14 +216,14 @@ const removeFilter = (key: keyof Filters) => {
 
         <!-- Type contrat tag -->
         <span
-          v-if="filters.type_contrat"
+          v-if="filters.contractType"
           class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-repae-blue-50 dark:bg-repae-blue-500/10 text-repae-blue-600 dark:text-repae-blue-400 rounded-lg text-xs font-brand"
         >
           <font-awesome-icon icon="fa-solid fa-file-contract" class="text-xs" />
-          {{ contratConfig[filters.type_contrat].label }}
+          {{ contractTypeConfig[filters.contractType].label }}
           <button
             class="hover:text-repae-blue-800 dark:hover:text-repae-blue-300 cursor-pointer"
-            @click="removeFilter('type_contrat')"
+            @click="removeFilter('contractType')"
           >
             <font-awesome-icon icon="fa-solid fa-xmark" />
           </button>
@@ -232,14 +231,14 @@ const removeFilter = (key: keyof Filters) => {
 
         <!-- Expérience tag -->
         <span
-          v-if="filters.niveau_experience"
+          v-if="filters.experienceLevel"
           class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-repae-blue-50 dark:bg-repae-blue-500/10 text-repae-blue-600 dark:text-repae-blue-400 rounded-lg text-xs font-brand"
         >
           <font-awesome-icon icon="fa-solid fa-chart-line" class="text-xs" />
-          {{ experienceConfig[filters.niveau_experience].label }}
+          {{ experienceLevelConfig[filters.experienceLevel].label }}
           <button
             class="hover:text-repae-blue-800 dark:hover:text-repae-blue-300 cursor-pointer"
-            @click="removeFilter('niveau_experience')"
+            @click="removeFilter('experienceLevel')"
           >
             <font-awesome-icon icon="fa-solid fa-xmark" />
           </button>
@@ -247,14 +246,14 @@ const removeFilter = (key: keyof Filters) => {
 
         <!-- Mode remote tag -->
         <span
-          v-if="filters.mode_remote"
+          v-if="filters.workMode"
           class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-repae-blue-50 dark:bg-repae-blue-500/10 text-repae-blue-600 dark:text-repae-blue-400 rounded-lg text-xs font-brand"
         >
-          <font-awesome-icon :icon="remoteConfig[filters.mode_remote].icon" class="text-xs" />
-          {{ remoteConfig[filters.mode_remote].label }}
+          <font-awesome-icon :icon="workModeConfig[filters.workMode].icon" class="text-xs" />
+          {{ workModeConfig[filters.workMode].label }}
           <button
             class="hover:text-repae-blue-800 dark:hover:text-repae-blue-300 cursor-pointer"
-            @click="removeFilter('mode_remote')"
+            @click="removeFilter('workMode')"
           >
             <font-awesome-icon icon="fa-solid fa-xmark" />
           </button>
@@ -262,14 +261,14 @@ const removeFilter = (key: keyof Filters) => {
 
         <!-- Ville tag -->
         <span
-          v-if="filters.ville"
+          v-if="filters.city"
           class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-repae-blue-50 dark:bg-repae-blue-500/10 text-repae-blue-600 dark:text-repae-blue-400 rounded-lg text-xs font-brand"
         >
           <font-awesome-icon icon="fa-solid fa-location-dot" class="text-xs" />
-          {{ filters.ville }}
+          {{ filters.city }}
           <button
             class="hover:text-repae-blue-800 dark:hover:text-repae-blue-300 cursor-pointer"
-            @click="removeFilter('ville')"
+            @click="removeFilter('city')"
           >
             <font-awesome-icon icon="fa-solid fa-xmark" />
           </button>

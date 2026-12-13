@@ -1,22 +1,17 @@
 <script setup lang="ts">
-import type { Offre } from '~/data/espace-it/offres'
-import {
-  contratConfig,
-  experienceConfig,
-  remoteConfig,
-  formatSalaire,
-  getTempsDepuisPublication
-} from '~/data/espace-it/offres'
+import type { JobOffer } from '~/types/job'
+import { contractTypeConfig } from '~/utils/labels'
+import { experienceLevelConfig, workModeConfig, formatSalary, timeAgo } from '~/utils/job-labels'
 
 const props = defineProps<{
-  offre: Offre
+  offre: JobOffer
 }>()
 
-const contrat = computed(() => contratConfig[props.offre.type_contrat])
-const experience = computed(() => experienceConfig[props.offre.niveau_experience])
-const remote = computed(() => remoteConfig[props.offre.mode_remote])
-const salaire = computed(() => formatSalaire(props.offre))
-const tempsPublication = computed(() => getTempsDepuisPublication(props.offre.date_publication))
+const contrat = computed(() => contractTypeConfig[props.offre.contractType])
+const experience = computed(() => props.offre.experienceLevel ? experienceLevelConfig[props.offre.experienceLevel] : null)
+const remote = computed(() => workModeConfig[props.offre.workMode])
+const salaire = computed(() => formatSalary(props.offre) ?? 'Non communiqué')
+const tempsPublication = computed(() => timeAgo(props.offre.publishedAt ?? props.offre.createdAt))
 </script>
 
 <template>
@@ -30,8 +25,8 @@ const tempsPublication = computed(() => getTempsDepuisPublication(props.offre.da
         <!-- Logo entreprise -->
         <div class="w-14 h-14 rounded-xl overflow-hidden flex-shrink-0 bg-gray-100 dark:bg-repae-gray-700">
           <img
-            :src="offre.entreprise.logo_url"
-            :alt="offre.entreprise.nom"
+            :src="offre.company.logoUrl ?? undefined"
+            :alt="offre.company.name"
             class="w-full h-full object-cover"
           />
         </div>
@@ -39,14 +34,14 @@ const tempsPublication = computed(() => getTempsDepuisPublication(props.offre.da
         <!-- Titre et entreprise -->
         <div class="flex-1 min-w-0">
           <h3 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white group-hover:text-repae-blue-500 dark:group-hover:text-repae-blue-400 transition-colors line-clamp-1">
-            {{ offre.titre }}
+            {{ offre.title }}
           </h3>
           <p class="text-sm text-repae-gray-600 dark:text-repae-gray-400 mt-0.5">
-            {{ offre.entreprise.nom }}
+            {{ offre.company.name }}
           </p>
           <div class="flex items-center gap-1.5 mt-1 text-xs text-repae-gray-500 dark:text-repae-gray-500">
             <font-awesome-icon icon="fa-solid fa-location-dot" class="text-repae-gray-400" />
-            <span>{{ offre.entreprise.ville }}, {{ offre.entreprise.pays }}</span>
+            <span>{{ offre.city }}, {{ offre.country }}</span>
           </div>
         </div>
 
@@ -65,7 +60,7 @@ const tempsPublication = computed(() => getTempsDepuisPublication(props.offre.da
     <!-- Description -->
     <div class="px-5 pb-4">
       <p class="text-sm text-repae-gray-600 dark:text-repae-gray-400 line-clamp-2">
-        {{ offre.description }}
+        {{ offre.summary || offre.description }}
       </p>
     </div>
 
@@ -73,17 +68,17 @@ const tempsPublication = computed(() => getTempsDepuisPublication(props.offre.da
     <div class="px-5 pb-4">
       <div class="flex flex-wrap gap-1.5">
         <span
-          v-for="(competence, index) in offre.competences_requises.slice(0, 4)"
-          :key="index"
+          v-for="competence in offre.requiredSkills.slice(0, 4)"
+          :key="competence.id"
           class="px-2 py-0.5 bg-gray-100 dark:bg-repae-gray-700 text-repae-gray-600 dark:text-repae-gray-400 text-xs rounded-md font-brand"
         >
-          {{ competence }}
+          {{ competence.name }}
         </span>
         <span
-          v-if="offre.competences_requises.length > 4"
+          v-if="offre.requiredSkills.length > 4"
           class="px-2 py-0.5 bg-gray-100 dark:bg-repae-gray-700 text-repae-gray-500 dark:text-repae-gray-500 text-xs rounded-md font-brand"
         >
-          +{{ offre.competences_requises.length - 4 }}
+          +{{ offre.requiredSkills.length - 4 }}
         </span>
       </div>
     </div>
@@ -91,7 +86,7 @@ const tempsPublication = computed(() => getTempsDepuisPublication(props.offre.da
     <!-- Infos pratiques -->
     <div class="px-5 pb-4 flex flex-wrap items-center gap-3 text-xs text-repae-gray-500 dark:text-repae-gray-400">
       <!-- Expérience -->
-      <div class="flex items-center gap-1.5">
+      <div v-if="experience" class="flex items-center gap-1.5">
         <font-awesome-icon icon="fa-solid fa-chart-line" class="text-repae-gray-400" />
         <span>{{ experience.label }}</span>
       </div>
@@ -103,7 +98,7 @@ const tempsPublication = computed(() => getTempsDepuisPublication(props.offre.da
       </div>
 
       <!-- Salaire -->
-      <div v-if="offre.salaire_min || offre.salaire_max" class="flex items-center gap-1.5">
+      <div v-if="offre.salaryMin || offre.salaryMax" class="flex items-center gap-1.5">
         <font-awesome-icon icon="fa-solid fa-money-bill-wave" class="text-repae-gray-400" />
         <span>{{ salaire }}</span>
       </div>
@@ -120,7 +115,7 @@ const tempsPublication = computed(() => getTempsDepuisPublication(props.offre.da
       <!-- Nombre de candidatures -->
       <div class="flex items-center gap-1.5 text-xs text-repae-gray-500 dark:text-repae-gray-500">
         <font-awesome-icon icon="fa-solid fa-users" class="text-repae-gray-400" />
-        <span>{{ offre.nombre_candidatures }} candidature(s)</span>
+        <span>{{ offre.applicationCount }} candidature(s)</span>
       </div>
 
       <!-- Flèche -->

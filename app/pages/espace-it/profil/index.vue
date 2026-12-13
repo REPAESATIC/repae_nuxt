@@ -1,9 +1,6 @@
 <script setup lang="ts">
-import type { UserProfile } from '@/data/espace-it/user-profile'
-import type { Formation } from '@/data/espace-it/formations'
-import type { Experience } from '@/data/espace-it/experiences'
-import type { Competence } from '@/data/espace-it/competences'
-import type { ProjetPortfolio } from '@/data/espace-it/portfolio'
+import type { AlumniItem, WorkExperienceItem, EducationItem, ProjectItem } from '@/composables/useIdentityApi'
+import { getCurrentJob } from '~/utils/profile'
 
 definePageMeta({
   layout: 'espace-it'
@@ -16,26 +13,20 @@ const {
   fetchProjects,
 } = useIdentityApi()
 
-const {
-  alumniToUserProfile,
-  workExperienceToExperience,
-  educationToFormation,
-  alumniSkillToCompetence,
-  projectToPortfolio,
-  enrichProfileWithCurrentJob,
-} = useProfileAdapter()
-
 const { handleAuthError } = useItAuth()
 
-// État réactif
+// État réactif (types de identity-service, sans conversion)
 const isLoading = ref(true)
 const error = ref<string | null>(null)
-const alumniId = ref('')
-const userProfile = ref<UserProfile | null>(null)
-const formations = ref<Formation[]>([])
-const experiences = ref<Experience[]>([])
-const competences = ref<Competence[]>([])
-const portfolio = ref<ProjetPortfolio[]>([])
+const alumni = ref<AlumniItem | null>(null)
+const experiences = ref<WorkExperienceItem[]>([])
+const educations = ref<EducationItem[]>([])
+const projects = ref<ProjectItem[]>([])
+
+const alumniId = computed(() => alumni.value?.id ?? '')
+const skills = computed(() => alumni.value?.skills ?? [])
+// Poste actuel : dérivé de l'expérience sans date de fin (pas stocké sur l'alumni)
+const currentJob = computed(() => getCurrentJob(experiences.value))
 
 // Modals
 const showAboutModal = ref(false)
@@ -61,34 +52,21 @@ const loadProfile = async () => {
 
   try {
     // 1. Récupérer le profil alumni authentifié
-    const alumni = await fetchMyAlumni()
-    alumniId.value = alumni.id
+    const me = await fetchMyAlumni()
 
     // 2. Récupérer les données liées en parallèle
     const [workExps, edus, projs] = await Promise.all([
       // Une section en échec ne doit pas vider tout le profil, mais l'erreur doit rester visible
       // en console : un 401 silencieux ici se manifestait par des listes vides sans explication.
-      fetchWorkExperiences(alumni.id).catch((e) => { console.error('Erreur chargement expériences:', e); return [] }),
-      fetchEducations(alumni.id).catch((e) => { console.error('Erreur chargement formations:', e); return [] }),
-      fetchProjects(alumni.id).catch((e) => { console.error('Erreur chargement portfolio:', e); return [] }),
+      fetchWorkExperiences(me.id).catch((e) => { console.error('Erreur chargement expériences:', e); return [] }),
+      fetchEducations(me.id).catch((e) => { console.error('Erreur chargement formations:', e); return [] }),
+      fetchProjects(me.id).catch((e) => { console.error('Erreur chargement portfolio:', e); return [] }),
     ])
 
-    // 3. Transformer vers les types français
-    const mappedExperiences = workExps.map(workExperienceToExperience)
-    const mappedFormations = edus.map(educationToFormation)
-    const mappedCompetences = (alumni.skills || []).map(alumniSkillToCompetence)
-    const mappedPortfolio = projs.map(projectToPortfolio)
-
-    // 4. Construire le profil et enrichir avec le poste actuel
-    let profile = alumniToUserProfile(alumni)
-    profile = enrichProfileWithCurrentJob(profile, mappedExperiences)
-
-    // 5. Assigner aux refs
-    userProfile.value = profile
-    experiences.value = mappedExperiences
-    formations.value = mappedFormations
-    competences.value = mappedCompetences
-    portfolio.value = mappedPortfolio
+    alumni.value = me
+    experiences.value = workExps
+    educations.value = edus
+    projects.value = projs
   } catch (e: any) {
     console.error('Erreur chargement profil:', e)
 
@@ -108,8 +86,8 @@ onMounted(loadProfile)
 // SEO meta dynamique
 useSeoMeta({
   title: computed(() =>
-    userProfile.value
-      ? `${userProfile.value.prenom} ${userProfile.value.nom} - Mon Profil | Espace IT REPAE`
+    alumni.value
+      ? `${alumni.value.firstName} ${alumni.value.lastName} - Mon Profil | Espace IT REPAE`
       : 'Mon Profil | Espace IT REPAE'
   ),
 })
@@ -154,34 +132,34 @@ useSeoMeta({
     </div>
 
     <!-- Contenu du profil -->
-    <template v-else-if="userProfile">
+    <template v-else-if="alumni">
       <!-- Profile Header -->
-      <EspaceItProfilProfileHeader :profile="userProfile" />
+      <EspaceItProfilProfileHeader :alumni="alumni" :current-job="currentJob" />
 
       <!-- Content Grid -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Main Content -->
         <div class="lg:col-span-2 space-y-6">
           <!-- About -->
-          <EspaceItProfilProfileAbout :biographie="userProfile.biographie" @edit="showAboutModal = true" />
+          <EspaceItProfilProfileAbout :bio="alumni.bio" @edit="showAboutModal = true" />
 
           <!-- Formations -->
-          <EspaceItProfilProfileFormation :formations="formations" @edit="showFormationModal = true" />
+          <EspaceItProfilProfileFormation :educations="educations" @edit="showFormationModal = true" />
 
           <!-- Expériences professionnelles -->
           <EspaceItProfilProfileExperience :experiences="experiences" @edit="showExperienceModal = true" />
 
           <!-- Portfolio -->
-          <EspaceItProfilProfilePortfolio :projets="portfolio" @edit="showPortfolioModal = true" />
+          <EspaceItProfilProfilePortfolio :projects="projects" @edit="showPortfolioModal = true" />
         </div>
 
         <!-- Sidebar -->
         <div class="space-y-6">
           <!-- Contact Info -->
-          <EspaceItProfilProfileContact :profile="userProfile" @edit="showContactModal = true" />
+          <EspaceItProfilProfileContact :alumni="alumni" @edit="showContactModal = true" />
 
           <!-- Compétences -->
-          <EspaceItProfilProfileCompetences :competences="competences" @edit="showCompetenceModal = true" />
+          <EspaceItProfilProfileCompetences :skills="skills" @edit="showCompetenceModal = true" />
         </div>
       </div>
 
@@ -202,7 +180,7 @@ useSeoMeta({
         @close="showContactModal = false"
       >
         <EspaceItProfilProfileContactManager
-          :profile="userProfile"
+          :alumni="alumni"
           @saved="onSectionSaved"
         />
       </EspaceItProfilProfileSectionModal>
@@ -214,7 +192,7 @@ useSeoMeta({
         @close="showFormationModal = false"
       >
         <EspaceItProfilProfileFormationManager
-          :formations="formations"
+          :educations="educations"
           :alumni-id="alumniId"
           @saved="onSectionSaved"
         />
@@ -240,7 +218,7 @@ useSeoMeta({
         @close="showPortfolioModal = false"
       >
         <EspaceItProfilProfilePortfolioManager
-          :projets="portfolio"
+          :projects="projects"
           :alumni-id="alumniId"
           @saved="onSectionSaved"
         />
@@ -253,7 +231,7 @@ useSeoMeta({
         @close="showCompetenceModal = false"
       >
         <EspaceItProfilProfileCompetenceManager
-          :competences="competences"
+          :skills="skills"
           :alumni-id="alumniId"
           @saved="onSectionSaved"
         />

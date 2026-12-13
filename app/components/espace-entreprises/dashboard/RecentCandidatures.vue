@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { recentCandidatures } from '@/data/espace-entreprises/recent-candidatures'
+import { getCompanyApplications } from '~/data/jobs/applications'
+import { currentCompany } from '~/data/espace-entreprises/current-entreprise'
+import { candidateFullName, recruiterApplicationStatusConfig } from '~/utils/job-labels'
+
+// 5 dernières candidatures reçues par l'entreprise
+const recentCandidatures = computed(() =>
+  [...getCompanyApplications(currentCompany.id)]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 5)
+)
 
 // Format relative time
 const formatRelativeTime = (dateString: string) => {
@@ -15,15 +24,6 @@ const formatRelativeTime = (dateString: string) => {
   if (diffDays < 7) return `Il y a ${diffDays} jours`
   return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
 }
-
-// Status config
-const statusConfig: Record<string, { label: string; color: string; bgColor: string }> = {
-  nouvelle: { label: 'Nouvelle', color: 'text-blue-600 dark:text-blue-400', bgColor: 'bg-blue-100 dark:bg-blue-500/20' },
-  vue: { label: 'Vue', color: 'text-gray-600 dark:text-gray-400', bgColor: 'bg-gray-100 dark:bg-gray-500/20' },
-  en_cours: { label: 'En cours', color: 'text-amber-600 dark:text-amber-400', bgColor: 'bg-amber-100 dark:bg-amber-500/20' },
-  acceptee: { label: 'Acceptee', color: 'text-emerald-600 dark:text-emerald-400', bgColor: 'bg-emerald-100 dark:bg-emerald-500/20' },
-  refusee: { label: 'Refusee', color: 'text-red-600 dark:text-red-400', bgColor: 'bg-red-100 dark:bg-red-500/20' }
-}
 </script>
 
 <template>
@@ -36,10 +36,10 @@ const statusConfig: Record<string, { label: string; color: string; bgColor: stri
         </div>
         <div>
           <h3 class="font-semibold font-brand text-repae-gray-900 dark:text-white">
-            Dernieres candidatures
+            Dernières candidatures
           </h3>
           <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400">
-            {{ recentCandidatures.length }} candidatures recentes
+            {{ recentCandidatures.length }} candidatures récentes
           </p>
         </div>
       </div>
@@ -62,8 +62,8 @@ const statusConfig: Record<string, { label: string; color: string; bgColor: stri
       >
         <!-- Avatar -->
         <img
-          :src="candidature.candidat.photo_url"
-          :alt="`${candidature.candidat.prenom} ${candidature.candidat.nom}`"
+          :src="candidature.candidate.photoUrl || undefined"
+          :alt="candidateFullName(candidature.candidate)"
           class="w-10 h-10 rounded-full object-cover flex-shrink-0"
         />
 
@@ -71,15 +71,15 @@ const statusConfig: Record<string, { label: string; color: string; bgColor: stri
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2">
             <p class="font-medium font-brand text-sm text-repae-gray-900 dark:text-white truncate">
-              {{ candidature.candidat.prenom }} {{ candidature.candidat.nom }}
+              {{ candidateFullName(candidature.candidate) }}
             </p>
             <span
-              v-if="candidature.statut === 'nouvelle'"
+              v-if="candidature.status === 'SUBMITTED'"
               class="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0"
             />
           </div>
-          <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400 truncate">
-            {{ candidature.offre.titre }}
+          <p v-if="candidature.jobOffer" class="text-xs text-repae-gray-500 dark:text-repae-gray-400 truncate">
+            {{ candidature.jobOffer.title }}
           </p>
         </div>
 
@@ -88,14 +88,13 @@ const statusConfig: Record<string, { label: string; color: string; bgColor: stri
           <span
             :class="[
               'text-xs font-medium px-2 py-0.5 rounded-full',
-              statusConfig[candidature.statut].bgColor,
-              statusConfig[candidature.statut].color
+              recruiterApplicationStatusConfig[candidature.status].color
             ]"
           >
-            {{ statusConfig[candidature.statut].label }}
+            {{ recruiterApplicationStatusConfig[candidature.status].label }}
           </span>
           <span class="text-xs text-repae-gray-400 dark:text-repae-gray-500">
-            {{ formatRelativeTime(candidature.date_candidature) }}
+            {{ formatRelativeTime(candidature.createdAt) }}
           </span>
         </div>
 

@@ -32,7 +32,7 @@ const clearSearch = () => {
           <input
             :value="modelValue"
             type="text"
-            placeholder="Rechercher par nom, competence, poste..."
+            placeholder="Rechercher par nom, compétence, poste..."
             class="w-full pl-12 pr-10 py-3 bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 rounded-xl text-repae-gray-900 dark:text-white placeholder-repae-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
             @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
           />
@@ -61,10 +61,10 @@ const clearSearch = () => {
     <div class="mt-3 flex items-center justify-between text-sm">
       <p class="text-repae-gray-500 dark:text-repae-gray-400">
         <span class="font-semibold text-repae-gray-900 dark:text-white">{{ resultsCount }}</span>
-        profil{{ resultsCount > 1 ? 's' : '' }} trouve{{ resultsCount > 1 ? 's' : '' }}
+        profil{{ resultsCount > 1 ? 's' : '' }} trouvé{{ resultsCount > 1 ? 's' : '' }}
       </p>
       <p class="text-repae-gray-400 text-xs">
-        Conseil : utilisez des competences specifiques pour affiner vos resultats
+        Conseil : utilisez des compétences spécifiques pour affiner vos résultats
       </p>
     </div>
   </div>

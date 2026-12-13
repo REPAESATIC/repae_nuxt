@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { ForumReponseWithReplies } from '~/data/espace-it/forum'
+import type { ForumReplyNode } from '~/types/forum'
 
 const props = defineProps<{
-  reply: ForumReponseWithReplies
+  reply: ForumReplyNode
   depth?: number
 }>()
 
@@ -37,7 +37,7 @@ const parseContent = (content: string): string => {
 }
 
 const handleReply = () => {
-  emit('reply', props.reply.id, `${props.reply.auteur.prenom} ${props.reply.auteur.nom}`)
+  emit('reply', props.reply.id, `${props.reply.author.firstName} ${props.reply.author.lastName}`)
 }
 </script>
 
@@ -64,14 +64,14 @@ const handleReply = () => {
       <div
         :class="[
           'rounded-xl border overflow-hidden',
-          reply.is_solution
+          reply.isBestAnswer
             ? 'bg-green-50 dark:bg-green-500/5 border-green-300 dark:border-green-500/50'
             : 'bg-white dark:bg-repae-gray-800 border-gray-200 dark:border-repae-gray-700'
         ]"
       >
         <!-- Solution Badge -->
         <div
-          v-if="reply.is_solution"
+          v-if="reply.isBestAnswer"
           class="px-4 py-2 bg-green-100 dark:bg-green-500/10 border-b border-green-200 dark:border-green-500/30 flex items-center gap-2 text-green-700 dark:text-green-400"
         >
           <font-awesome-icon icon="fa-solid fa-check-circle" />
@@ -82,8 +82,8 @@ const handleReply = () => {
           <!-- Author -->
           <div class="flex items-start gap-3 mb-3">
             <img
-              :src="reply.auteur.photo_url"
-              :alt="`${reply.auteur.prenom} ${reply.auteur.nom}`"
+              :src="reply.author.photoUrl ?? undefined"
+              :alt="`${reply.author.firstName} ${reply.author.lastName}`"
               :class="[
                 'rounded-full object-cover flex-shrink-0',
                 depth > 0 ? 'w-8 h-8' : 'w-10 h-10'
@@ -92,14 +92,14 @@ const handleReply = () => {
             <div class="flex-1 min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
                 <span :class="['font-medium text-repae-gray-900 dark:text-white', depth > 0 ? 'text-sm' : '']">
-                  {{ reply.auteur.prenom }} {{ reply.auteur.nom }}
+                  {{ reply.author.firstName }} {{ reply.author.lastName }}
                 </span>
                 <span class="text-xs text-repae-gray-500 dark:text-repae-gray-400 hidden sm:inline">
-                  {{ reply.auteur.poste }}
+                  {{ reply.author.currentPosition }}
                 </span>
               </div>
               <span class="text-xs text-repae-gray-400 dark:text-repae-gray-500">
-                {{ formatRelativeDate(reply.date_creation) }}
+                {{ formatRelativeDate(reply.createdAt) }}
               </span>
             </div>
           </div>
@@ -110,14 +110,14 @@ const handleReply = () => {
               'text-repae-gray-700 dark:text-repae-gray-300 leading-relaxed mb-3',
               depth > 0 ? 'text-sm' : ''
             ]"
-            v-html="parseContent(reply.contenu)"
+            v-html="parseContent(reply.content)"
           />
 
           <!-- Actions -->
           <div class="flex items-center gap-4">
             <button class="flex items-center gap-1.5 text-sm text-repae-gray-500 dark:text-repae-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors cursor-pointer">
               <font-awesome-icon icon="fa-solid fa-heart" />
-              <span>{{ reply.likes }}</span>
+              <span>{{ reply.likeCount }}</span>
             </button>
             <button
               v-if="depth < maxDepth"

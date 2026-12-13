@@ -1,23 +1,23 @@
 <script setup lang="ts">
-import type { StatutCandidature } from '~/data/espace-entreprises/candidatures'
-import { statutCandidatureConfig } from '~/data/espace-entreprises/candidatures'
+import type { ApplicationStatus } from '~/types/job'
+import { isFinalApplicationStatus } from '~/utils/job-labels'
 
 const props = defineProps<{
-  currentStatus: StatutCandidature
-  cvUrl: string
+  currentStatus: ApplicationStatus
+  cvUrl?: string | null
 }>()
 
 const emit = defineEmits<{
-  (e: 'update-status', status: StatutCandidature): void
+  (e: 'update-status', status: ApplicationStatus): void
 }>()
 
 const showConfirmModal = ref(false)
-const pendingStatus = ref<StatutCandidature | null>(null)
+const pendingStatus = ref<ApplicationStatus | null>(null)
 const isUpdating = ref(false)
 
 const statusActions = computed(() => {
   const actions: Array<{
-    status: StatutCandidature
+    status: ApplicationStatus
     label: string
     icon: string
     color: string
@@ -25,56 +25,85 @@ const statusActions = computed(() => {
     description: string
   }> = []
 
-  if (props.currentStatus === 'nouvelle') {
+  if (props.currentStatus === 'SUBMITTED') {
     actions.push({
-      status: 'vue',
+      status: 'VIEWED',
       label: 'Marquer comme vue',
       icon: 'fa-solid fa-eye',
       color: 'text-gray-600 dark:text-gray-400',
       bgColor: 'bg-gray-100 dark:bg-gray-500/20 hover:bg-gray-200 dark:hover:bg-gray-500/30',
-      description: 'La candidature sera marquee comme consultee'
+      description: 'La candidature sera marquée comme consultée'
     })
   }
 
-  if (props.currentStatus !== 'en_cours' && props.currentStatus !== 'acceptee' && props.currentStatus !== 'refusee') {
+  if (props.currentStatus !== 'IN_REVIEW' && !isFinalApplicationStatus(props.currentStatus)) {
     actions.push({
-      status: 'en_cours',
+      status: 'IN_REVIEW',
       label: 'Mettre en cours',
       icon: 'fa-solid fa-clock',
       color: 'text-orange-600 dark:text-orange-400',
       bgColor: 'bg-orange-100 dark:bg-orange-500/20 hover:bg-orange-200 dark:hover:bg-orange-500/30',
-      description: 'Le candidat sera informe que sa candidature est en cours d\'examen'
+      description: 'Le candidat sera informé que sa candidature est en cours d\'examen'
     })
   }
 
-  if (props.currentStatus !== 'acceptee') {
+  if (props.currentStatus !== 'ACCEPTED') {
     actions.push({
-      status: 'acceptee',
+      status: 'ACCEPTED',
       label: 'Accepter la candidature',
       icon: 'fa-solid fa-check-circle',
       color: 'text-white',
       bgColor: 'bg-emerald-500 hover:bg-emerald-600',
-      description: 'Le candidat sera informe de l\'acceptation de sa candidature'
+      description: 'Le candidat sera informé de l\'acceptation de sa candidature'
     })
   }
 
-  if (props.currentStatus !== 'refusee') {
+  if (props.currentStatus !== 'REJECTED') {
     actions.push({
-      status: 'refusee',
+      status: 'REJECTED',
       label: 'Refuser la candidature',
       icon: 'fa-solid fa-times-circle',
       color: 'text-red-600 dark:text-red-400',
       bgColor: 'border border-red-300 dark:border-red-500/30 hover:bg-red-50 dark:hover:bg-red-500/10',
-      description: 'Le candidat sera informe du refus de sa candidature'
+      description: 'Le candidat sera informé du refus de sa candidature'
     })
   }
 
   return actions
 })
 
-const requestStatusChange = (status: StatutCandidature) => {
-  // For sensitive actions, show confirmation
-  if (status === 'acceptee' || status === 'refusee') {
+/** Textes de la modale de confirmation (actions sensibles uniquement). */
+const confirmConfig: Partial<Record<ApplicationStatus, {
+  title: string
+  message: string
+  icon: string
+  iconColor: string
+  iconBg: string
+  buttonColor: string
+}>> = {
+  ACCEPTED: {
+    title: 'Accepter cette candidature ?',
+    message: 'Le candidat sera notifié de l\'acceptation de sa candidature.',
+    icon: 'fa-solid fa-check-circle',
+    iconColor: 'text-emerald-500',
+    iconBg: 'bg-emerald-100 dark:bg-emerald-500/20',
+    buttonColor: 'bg-emerald-500 hover:bg-emerald-600 text-white'
+  },
+  REJECTED: {
+    title: 'Refuser cette candidature ?',
+    message: 'Le candidat sera notifié du refus de sa candidature. Cette action est irréversible.',
+    icon: 'fa-solid fa-times-circle',
+    iconColor: 'text-red-500',
+    iconBg: 'bg-red-100 dark:bg-red-500/20',
+    buttonColor: 'bg-red-500 hover:bg-red-600 text-white'
+  }
+}
+
+const pendingConfirm = computed(() => pendingStatus.value ? confirmConfig[pendingStatus.value] ?? null : null)
+
+const requestStatusChange = (status: ApplicationStatus) => {
+  // Les actions sensibles demandent une confirmation
+  if (confirmConfig[status]) {
     pendingStatus.value = status
     showConfirmModal.value = true
   } else {
@@ -82,7 +111,7 @@ const requestStatusChange = (status: StatutCandidature) => {
   }
 }
 
-const performStatusChange = async (status: StatutCandidature) => {
+const performStatusChange = async (status: ApplicationStatus) => {
   isUpdating.value = true
 
   // Simulate API call
@@ -115,7 +144,7 @@ const cancelStatusChange = () => {
     <!-- Current status -->
     <div class="mb-6 p-4 bg-gray-50 dark:bg-repae-gray-900 rounded-xl">
       <p class="text-xs text-repae-gray-400 mb-2">Statut actuel</p>
-      <EspaceEntreprisesCandidaturesStatusBadge :statut="currentStatus" />
+      <EspaceEntreprisesCandidaturesStatusBadge :status="currentStatus" />
     </div>
 
     <!-- Action buttons -->
@@ -138,12 +167,13 @@ const cancelStatusChange = () => {
 
       <!-- Download CV -->
       <a
+        v-if="cvUrl"
         :href="cvUrl"
         target="_blank"
         class="w-full px-4 py-3 border border-gray-200 dark:border-repae-gray-700 text-repae-gray-700 dark:text-repae-gray-300 hover:bg-gray-50 dark:hover:bg-repae-gray-700 rounded-xl font-medium font-brand text-sm transition-colors flex items-center justify-center gap-2"
       >
         <font-awesome-icon icon="fa-solid fa-file-pdf" class="text-red-500" />
-        Telecharger le CV
+        Télécharger le CV
       </a>
     </div>
   </div>
@@ -151,7 +181,7 @@ const cancelStatusChange = () => {
   <!-- Confirmation Modal -->
   <Teleport to="body">
     <div
-      v-if="showConfirmModal && pendingStatus"
+      v-if="showConfirmModal && pendingConfirm"
       class="fixed inset-0 z-50 flex items-center justify-center p-4"
     >
       <!-- Overlay -->
@@ -166,25 +196,19 @@ const cancelStatusChange = () => {
           <div
             :class="[
               'w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center',
-              pendingStatus === 'acceptee' ? 'bg-emerald-100 dark:bg-emerald-500/20' : 'bg-red-100 dark:bg-red-500/20'
+              pendingConfirm.iconBg
             ]"
           >
             <font-awesome-icon
-              :icon="pendingStatus === 'acceptee' ? 'fa-solid fa-check-circle' : 'fa-solid fa-times-circle'"
-              :class="[
-                'text-3xl',
-                pendingStatus === 'acceptee' ? 'text-emerald-500' : 'text-red-500'
-              ]"
+              :icon="pendingConfirm.icon"
+              :class="['text-3xl', pendingConfirm.iconColor]"
             />
           </div>
           <h3 class="text-xl font-bold font-brand text-repae-gray-900 dark:text-white mb-2">
-            {{ pendingStatus === 'acceptee' ? 'Accepter cette candidature ?' : 'Refuser cette candidature ?' }}
+            {{ pendingConfirm.title }}
           </h3>
           <p class="text-repae-gray-500 dark:text-repae-gray-400">
-            {{ pendingStatus === 'acceptee'
-              ? 'Le candidat sera notifie de l\'acceptation de sa candidature.'
-              : 'Le candidat sera notifie du refus de sa candidature. Cette action est irreversible.'
-            }}
+            {{ pendingConfirm.message }}
           </p>
         </div>
 
@@ -201,9 +225,7 @@ const cancelStatusChange = () => {
             type="button"
             :class="[
               'flex-1 px-4 py-2.5 rounded-xl font-medium font-brand text-sm transition-colors cursor-pointer flex items-center justify-center gap-2',
-              pendingStatus === 'acceptee'
-                ? 'bg-emerald-500 hover:bg-emerald-600 text-white'
-                : 'bg-red-500 hover:bg-red-600 text-white'
+              pendingConfirm.buttonColor
             ]"
             :disabled="isUpdating"
             @click="confirmStatusChange"

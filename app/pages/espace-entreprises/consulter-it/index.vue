@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import type { Disponibilite, NiveauExperience, ProfilIT } from '~/data/espace-entreprises/profils-it'
-import { filterProfils, profilsITList, profilsStats } from '~/data/espace-entreprises/profils-it'
+import type { AvailabilityStatus } from '~/types/alumni'
+import type { ExperienceLevel } from '~/types/job'
+import {
+  filterItProfiles,
+  getItProfileYears,
+  itProfileStats,
+} from '~/data/espace-entreprises/profils-it'
 
 definePageMeta({
   layout: 'espace-entreprises',
@@ -14,12 +19,12 @@ useHead({
 // View mode
 const viewMode = ref<'grid' | 'list'>('grid')
 
-// Search and filters
+// Recherche et filtres (search / pays / promotion = paramètres de GET /alumnis ; le reste est côté client)
 const searchQuery = ref('')
-const selectedDisponibilite = ref<Disponibilite | 'all'>('all')
-const selectedNiveauExperience = ref<NiveauExperience | 'all'>('all')
-const selectedCompetences = ref<string[]>([])
-const selectedVille = ref<string | 'all'>('all')
+const selectedAvailability = ref<AvailabilityStatus | 'all'>('all')
+const selectedExperienceLevel = ref<ExperienceLevel | 'all'>('all')
+const selectedSkills = ref<string[]>([])
+const selectedCountry = ref<string | 'all'>('all')
 const selectedPromotion = ref<number | 'all'>('all')
 
 // Sorting
@@ -29,55 +34,53 @@ const sortBy = ref<'pertinence' | 'date' | 'promotion' | 'experience'>('pertinen
 const currentPage = ref(1)
 const itemsPerPage = 12
 
+// Pertinence : profils disponibles d'abord, puis en recherche, puis en poste
+const availabilityPriority: Record<AvailabilityStatus, number> = { AVAILABLE: 0, JOB_SEEKING: 1, EMPLOYED: 2 }
+
 // Filtered and sorted results
-const filteredProfils = computed(() => {
-  let results = filterProfils({
+const filteredProfiles = computed(() => {
+  const results = filterItProfiles({
     search: searchQuery.value,
-    competences: selectedCompetences.value,
-    disponibilite: selectedDisponibilite.value,
-    niveauExperience: selectedNiveauExperience.value,
-    ville: selectedVille.value,
-    promotionMin: selectedPromotion.value !== 'all' ? selectedPromotion.value : undefined,
-    promotionMax: selectedPromotion.value !== 'all' ? selectedPromotion.value : undefined
+    skills: selectedSkills.value,
+    availability: selectedAvailability.value !== 'all' ? selectedAvailability.value : null,
+    experienceLevel: selectedExperienceLevel.value !== 'all' ? selectedExperienceLevel.value : null,
+    country: selectedCountry.value !== 'all' ? selectedCountry.value : null,
+    promotion: selectedPromotion.value !== 'all' ? selectedPromotion.value : null,
   })
 
   // Sort
   switch (sortBy.value) {
     case 'date':
-      results.sort((a, b) => new Date(b.derniere_mise_a_jour).getTime() - new Date(a.derniere_mise_a_jour).getTime())
+      results.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       break
     case 'promotion':
-      results.sort((a, b) => b.promotion - a.promotion)
+      results.sort((a, b) => (b.promotion ?? 0) - (a.promotion ?? 0))
       break
     case 'experience':
-      results.sort((a, b) => b.experience_annees - a.experience_annees)
+      results.sort((a, b) => getItProfileYears(b) - getItProfileYears(a))
       break
     default:
-      // Pertinence: prioritize disponible et en_recherche
-      results.sort((a, b) => {
-        const priorityOrder = { disponible: 0, en_recherche: 1, en_poste: 2 }
-        return priorityOrder[a.disponibilite] - priorityOrder[b.disponibilite]
-      })
+      results.sort((a, b) => availabilityPriority[a.availability] - availabilityPriority[b.availability])
   }
 
   return results
 })
 
 // Paginated results
-const paginatedProfils = computed(() => {
+const paginatedProfiles = computed(() => {
   const start = (currentPage.value - 1) * itemsPerPage
   const end = start + itemsPerPage
-  return filteredProfils.value.slice(start, end)
+  return filteredProfiles.value.slice(start, end)
 })
 
-const totalPages = computed(() => Math.ceil(filteredProfils.value.length / itemsPerPage))
+const totalPages = computed(() => Math.ceil(filteredProfiles.value.length / itemsPerPage))
 
 // Reset filters
 const resetFilters = () => {
-  selectedDisponibilite.value = 'all'
-  selectedNiveauExperience.value = 'all'
-  selectedCompetences.value = []
-  selectedVille.value = 'all'
+  selectedAvailability.value = 'all'
+  selectedExperienceLevel.value = 'all'
+  selectedSkills.value = []
+  selectedCountry.value = 'all'
   selectedPromotion.value = 'all'
   currentPage.value = 1
 }
@@ -88,7 +91,7 @@ const handleSearch = () => {
 }
 
 // Watch for filter changes to reset pagination
-watch([selectedDisponibilite, selectedNiveauExperience, selectedCompetences, selectedVille, selectedPromotion], () => {
+watch([selectedAvailability, selectedExperienceLevel, selectedSkills, selectedCountry, selectedPromotion], () => {
   currentPage.value = 1
 })
 
@@ -104,7 +107,7 @@ const showFilters = ref(false)
         Consulter les IT
       </h1>
       <p class="text-repae-gray-500 dark:text-repae-gray-400 mt-2">
-        Explorez les profils de nos {{ profilsStats.total }} talents IT du reseau REPAE
+        Explorez les profils de nos {{ itProfileStats.total }} talents IT du réseau REPAE
       </p>
     </div>
 
@@ -116,7 +119,7 @@ const showFilters = ref(false)
             <font-awesome-icon icon="fa-solid fa-users" class="text-emerald-500" />
           </div>
           <div>
-            <p class="text-2xl font-bold font-brand text-repae-gray-900 dark:text-white">{{ profilsStats.total }}</p>
+            <p class="text-2xl font-bold font-brand text-repae-gray-900 dark:text-white">{{ itProfileStats.total }}</p>
             <p class="text-xs text-repae-gray-400">Total</p>
           </div>
         </div>
@@ -127,7 +130,7 @@ const showFilters = ref(false)
             <font-awesome-icon icon="fa-solid fa-check-circle" class="text-emerald-500" />
           </div>
           <div>
-            <p class="text-2xl font-bold font-brand text-emerald-500">{{ profilsStats.disponibles }}</p>
+            <p class="text-2xl font-bold font-brand text-emerald-500">{{ itProfileStats.available }}</p>
             <p class="text-xs text-repae-gray-400">Disponibles</p>
           </div>
         </div>
@@ -138,7 +141,7 @@ const showFilters = ref(false)
             <font-awesome-icon icon="fa-solid fa-search" class="text-blue-500" />
           </div>
           <div>
-            <p class="text-2xl font-bold font-brand text-blue-500">{{ profilsStats.enRecherche }}</p>
+            <p class="text-2xl font-bold font-brand text-blue-500">{{ itProfileStats.jobSeeking }}</p>
             <p class="text-xs text-repae-gray-400">En recherche</p>
           </div>
         </div>
@@ -149,7 +152,7 @@ const showFilters = ref(false)
             <font-awesome-icon icon="fa-solid fa-briefcase" class="text-gray-500" />
           </div>
           <div>
-            <p class="text-2xl font-bold font-brand text-repae-gray-500">{{ profilsStats.enPoste }}</p>
+            <p class="text-2xl font-bold font-brand text-repae-gray-500">{{ itProfileStats.employed }}</p>
             <p class="text-xs text-repae-gray-400">En poste</p>
           </div>
         </div>
@@ -159,7 +162,7 @@ const showFilters = ref(false)
     <!-- Search bar -->
     <EspaceEntreprisesConsulterItSearchBar
       v-model="searchQuery"
-      :results-count="filteredProfils.length"
+      :results-count="filteredProfiles.length"
       @search="handleSearch"
     />
 
@@ -177,10 +180,10 @@ const showFilters = ref(false)
       <!-- Filters sidebar -->
       <aside :class="['lg:w-72 flex-shrink-0', showFilters ? 'block' : 'hidden lg:block']">
         <EspaceEntreprisesConsulterItFilters
-          v-model:selected-disponibilite="selectedDisponibilite"
-          v-model:selected-niveau-experience="selectedNiveauExperience"
-          v-model:selected-competences="selectedCompetences"
-          v-model:selected-ville="selectedVille"
+          v-model:selected-availability="selectedAvailability"
+          v-model:selected-experience-level="selectedExperienceLevel"
+          v-model:selected-skills="selectedSkills"
+          v-model:selected-country="selectedCountry"
           v-model:selected-promotion="selectedPromotion"
           @reset="resetFilters"
         />
@@ -198,9 +201,9 @@ const showFilters = ref(false)
               class="px-3 py-1.5 bg-white dark:bg-repae-gray-800 border border-gray-200 dark:border-repae-gray-700 rounded-lg text-sm text-repae-gray-900 dark:text-white focus:outline-none cursor-pointer"
             >
               <option value="pertinence">Pertinence</option>
-              <option value="date">Mise a jour</option>
+              <option value="date">Mise à jour</option>
               <option value="promotion">Promotion</option>
-              <option value="experience">Experience</option>
+              <option value="experience">Expérience</option>
             </select>
           </div>
 
@@ -234,25 +237,25 @@ const showFilters = ref(false)
         </div>
 
         <!-- Results grid -->
-        <div v-if="paginatedProfils.length > 0">
+        <div v-if="paginatedProfiles.length > 0">
           <!-- Grid view -->
           <div
             v-if="viewMode === 'grid'"
             class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
           >
             <EspaceEntreprisesConsulterItCard
-              v-for="profil in paginatedProfils"
-              :key="profil.id"
-              :profil="profil"
+              v-for="profile in paginatedProfiles"
+              :key="profile.id"
+              :profile="profile"
             />
           </div>
 
           <!-- List view -->
           <div v-else class="space-y-3">
             <EspaceEntreprisesConsulterItCardCompact
-              v-for="profil in paginatedProfils"
-              :key="profil.id"
-              :profil="profil"
+              v-for="profile in paginatedProfiles"
+              :key="profile.id"
+              :profile="profile"
             />
           </div>
 
@@ -304,17 +307,17 @@ const showFilters = ref(false)
             <font-awesome-icon icon="fa-solid fa-search" class="text-2xl text-repae-gray-400" />
           </div>
           <h3 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white mb-2">
-            Aucun profil trouve
+            Aucun profil trouvé
           </h3>
           <p class="text-repae-gray-500 dark:text-repae-gray-400 mb-6">
-            Essayez de modifier vos criteres de recherche ou de reinitialiser les filtres.
+            Essayez de modifier vos critères de recherche ou de réinitialiser les filtres.
           </p>
           <button
             type="button"
             class="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-medium font-brand transition-colors cursor-pointer"
             @click="resetFilters(); searchQuery = ''"
           >
-            Reinitialiser les filtres
+            Réinitialiser les filtres
           </button>
         </div>
       </div>

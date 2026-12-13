@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import type { OffreStage } from '~/data/espace-entreprises/offres-stages'
-import { statutStageConfig, niveauEtudesConfig, remoteConfig } from '~/data/espace-entreprises/offres-stages'
+import type { JobOffer } from '~/types/job'
+import { educationLevelConfig, formatSalary, jobOfferStatusConfig, workModeConfig } from '~/utils/job-labels'
 
 const props = defineProps<{
-  stage: OffreStage
+  stage: JobOffer
 }>()
 
 const emit = defineEmits<{
   (e: 'edit', id: string): void
   (e: 'duplicate', id: string): void
   (e: 'close', id: string): void
-  (e: 'preview', stage: OffreStage): void
+  (e: 'preview', stage: JobOffer): void
 }>()
 
 const showActions = ref(false)
@@ -23,12 +23,15 @@ const formatDate = (dateStr: string) => {
   })
 }
 
-const formatGratification = (amount: number, devise: string) => {
-  return `${amount.toLocaleString()} ${devise}/mois`
-}
+// Gratification mensuelle (salaryMin = salaryMax pour un stage)
+const stipend = computed(() => {
+  const amount = formatSalary(props.stage)
+  return amount ? `${amount}/mois` : '—'
+})
 
 const daysUntilDeadline = computed(() => {
-  const deadline = new Date(props.stage.date_fin_candidature)
+  if (!props.stage.applicationDeadline) return null
+  const deadline = new Date(props.stage.applicationDeadline)
   const today = new Date()
   const diffTime = deadline.getTime() - today.getTime()
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
@@ -36,9 +39,10 @@ const daysUntilDeadline = computed(() => {
 })
 
 const deadlineStatus = computed(() => {
-  if (props.stage.statut !== 'publiee') return null
+  if (props.stage.status !== 'PUBLISHED') return null
   const days = daysUntilDeadline.value
-  if (days < 0) return { text: 'Delai depasse', color: 'text-red-500' }
+  if (days == null) return null
+  if (days < 0) return { text: 'Délai dépassé', color: 'text-red-500' }
   if (days <= 3) return { text: `J-${days}`, color: 'text-red-500' }
   if (days <= 7) return { text: `J-${days}`, color: 'text-orange-500' }
   return { text: `J-${days}`, color: 'text-repae-gray-400' }
@@ -59,15 +63,15 @@ const deadlineStatus = computed(() => {
           <span
             :class="[
               'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium font-brand',
-              statutStageConfig[stage.statut].color
+              jobOfferStatusConfig[stage.status].color
             ]"
           >
-            <font-awesome-icon :icon="statutStageConfig[stage.statut].icon" class="text-[10px]" />
-            {{ statutStageConfig[stage.statut].label }}
+            <font-awesome-icon :icon="jobOfferStatusConfig[stage.status].icon" class="text-[10px]" />
+            {{ jobOfferStatusConfig[stage.status].label }}
           </span>
           <!-- Embauche possible badge -->
           <span
-            v-if="stage.embauche_possible"
+            v-if="stage.isHiringPossible"
             class="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-400 rounded-full text-xs font-medium"
           >
             <font-awesome-icon icon="fa-solid fa-user-plus" class="text-[10px]" />
@@ -75,7 +79,7 @@ const deadlineStatus = computed(() => {
           </span>
         </div>
         <h3 class="font-semibold font-brand text-repae-gray-900 dark:text-white truncate">
-          {{ stage.titre }}
+          {{ stage.title }}
         </h3>
       </div>
 
@@ -108,7 +112,7 @@ const deadlineStatus = computed(() => {
               @click="emit('preview', stage)"
             >
               <font-awesome-icon icon="fa-solid fa-eye" class="w-4 text-repae-gray-400" />
-              Voir l'apercu
+              Voir l'aperçu
             </button>
             <button
               type="button"
@@ -128,13 +132,13 @@ const deadlineStatus = computed(() => {
             </button>
             <hr class="my-1 border-gray-200 dark:border-repae-gray-700" />
             <button
-              v-if="stage.statut === 'publiee'"
+              v-if="stage.status === 'PUBLISHED'"
               type="button"
               class="w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 flex items-center gap-2 cursor-pointer"
               @click="emit('close', stage.id)"
             >
               <font-awesome-icon icon="fa-solid fa-times-circle" class="w-4" />
-              Cloturer
+              Clôturer
             </button>
           </div>
         </Transition>
@@ -145,28 +149,28 @@ const deadlineStatus = computed(() => {
     <div class="flex items-center gap-3 text-sm text-repae-gray-500 dark:text-repae-gray-400 mb-3 flex-wrap">
       <span class="flex items-center gap-1.5">
         <font-awesome-icon icon="fa-solid fa-map-marker-alt" class="text-xs" />
-        {{ stage.ville }}
+        {{ stage.city }}
       </span>
       <span class="flex items-center gap-1.5">
-        <font-awesome-icon :icon="remoteConfig[stage.mode_remote].icon" class="text-xs" />
-        {{ remoteConfig[stage.mode_remote].label }}
+        <font-awesome-icon :icon="workModeConfig[stage.workMode].icon" class="text-xs" />
+        {{ workModeConfig[stage.workMode].label }}
       </span>
-      <span class="flex items-center gap-1.5">
+      <span v-if="stage.durationMonths" class="flex items-center gap-1.5">
         <font-awesome-icon icon="fa-solid fa-clock" class="text-xs" />
-        {{ stage.duree_mois }} mois
+        {{ stage.durationMonths }} mois
       </span>
     </div>
 
     <!-- Stage specific info -->
     <div class="flex items-center gap-4 py-3 border-t border-b border-gray-100 dark:border-repae-gray-700 mb-3">
-      <div class="flex items-center gap-2">
+      <div v-if="stage.requiredEducationLevel" class="flex items-center gap-2">
         <div class="w-8 h-8 bg-purple-100 dark:bg-purple-500/20 rounded-lg flex items-center justify-center">
           <font-awesome-icon icon="fa-solid fa-graduation-cap" class="text-purple-500 text-sm" />
         </div>
         <div>
           <p class="text-xs text-repae-gray-400">Niveau</p>
           <p class="text-sm font-medium text-repae-gray-900 dark:text-white">
-            {{ niveauEtudesConfig[stage.niveau_etudes].shortLabel }}
+            {{ educationLevelConfig[stage.requiredEducationLevel].shortLabel }}
           </p>
         </div>
       </div>
@@ -177,7 +181,7 @@ const deadlineStatus = computed(() => {
         <div>
           <p class="text-xs text-repae-gray-400">Gratification</p>
           <p class="text-sm font-medium text-repae-gray-900 dark:text-white">
-            {{ formatGratification(stage.gratification, stage.devise) }}
+            {{ stipend }}
           </p>
         </div>
       </div>
@@ -187,13 +191,13 @@ const deadlineStatus = computed(() => {
     <div class="grid grid-cols-3 gap-4 mb-3">
       <div class="text-center">
         <p class="text-xl font-bold font-brand text-repae-gray-900 dark:text-white">
-          {{ stage.nombre_vues }}
+          {{ stage.viewCount }}
         </p>
         <p class="text-xs text-repae-gray-400">Vues</p>
       </div>
       <div class="text-center">
         <p class="text-xl font-bold font-brand text-repae-gray-900 dark:text-white">
-          {{ stage.nombre_candidatures }}
+          {{ stage.applicationCount }}
         </p>
         <p class="text-xs text-repae-gray-400">Candidatures</p>
       </div>
@@ -201,10 +205,10 @@ const deadlineStatus = computed(() => {
         <p
           :class="[
             'text-xl font-bold font-brand',
-            stage.nombre_candidatures_non_lues > 0 ? 'text-emerald-500' : 'text-repae-gray-300 dark:text-repae-gray-600'
+            stage.unreadApplicationCount > 0 ? 'text-emerald-500' : 'text-repae-gray-300 dark:text-repae-gray-600'
           ]"
         >
-          {{ stage.nombre_candidatures_non_lues }}
+          {{ stage.unreadApplicationCount }}
         </p>
         <p class="text-xs text-repae-gray-400">Non lues</p>
       </div>
@@ -213,7 +217,7 @@ const deadlineStatus = computed(() => {
     <!-- Footer -->
     <div class="flex items-center justify-between text-xs">
       <div class="text-repae-gray-400">
-        Debut : {{ formatDate(stage.date_debut) }}
+        <template v-if="stage.startDate">Début : {{ formatDate(stage.startDate) }}</template>
       </div>
       <div v-if="deadlineStatus" :class="deadlineStatus.color">
         {{ deadlineStatus.text }}
@@ -221,7 +225,7 @@ const deadlineStatus = computed(() => {
     </div>
 
     <!-- View candidatures button -->
-    <div v-if="stage.statut === 'publiee' && stage.nombre_candidatures > 0" class="mt-4">
+    <div v-if="stage.status === 'PUBLISHED' && stage.applicationCount > 0" class="mt-4">
       <NuxtLink
         :to="`/espace-entreprises/stages/${stage.id}/candidatures`"
         class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-purple-50 dark:bg-purple-500/10 text-purple-600 dark:text-purple-400 hover:bg-purple-100 dark:hover:bg-purple-500/20 rounded-xl font-medium font-brand text-sm transition-colors"
@@ -229,10 +233,10 @@ const deadlineStatus = computed(() => {
         <font-awesome-icon icon="fa-solid fa-users" />
         Voir les candidatures
         <span
-          v-if="stage.nombre_candidatures_non_lues > 0"
+          v-if="stage.unreadApplicationCount > 0"
           class="px-1.5 py-0.5 bg-purple-500 text-white text-xs rounded-full"
         >
-          {{ stage.nombre_candidatures_non_lues }}
+          {{ stage.unreadApplicationCount }}
         </span>
       </NuxtLink>
     </div>

@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import type { Candidature, StatutCandidature } from '~/data/espace-entreprises/candidatures'
-import { disponibiliteConfig } from '~/data/espace-entreprises/candidatures'
+import type { Application, ApplicationStatus } from '~/types/job'
+import { availabilityConfig } from '~/utils/labels'
+import { candidateFullName } from '~/utils/job-labels'
 
 const props = defineProps<{
-  candidature: Candidature
+  candidature: Application
 }>()
 
 const emit = defineEmits<{
-  (e: 'view', candidature: Candidature): void
-  (e: 'update-status', id: string, status: StatutCandidature): void
+  (e: 'view', candidature: Application): void
+  (e: 'update-status', id: string, status: ApplicationStatus): void
 }>()
 
 const showActions = ref(false)
@@ -22,7 +23,7 @@ const formatDate = (dateStr: string) => {
 }
 
 const daysSinceApplication = computed(() => {
-  const appDate = new Date(props.candidature.date_candidature)
+  const appDate = new Date(props.candidature.createdAt)
   const today = new Date()
   const diffTime = today.getTime() - appDate.getTime()
   const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24))
@@ -32,15 +33,17 @@ const daysSinceApplication = computed(() => {
   return `Il y a ${diffDays} jours`
 })
 
-const statusActions = [
-  { status: 'vue' as StatutCandidature, label: 'Marquer comme vue', icon: 'fa-solid fa-eye' },
-  { status: 'en_cours' as StatutCandidature, label: 'Mettre en cours', icon: 'fa-solid fa-clock' },
-  { status: 'acceptee' as StatutCandidature, label: 'Accepter', icon: 'fa-solid fa-check' },
-  { status: 'refusee' as StatutCandidature, label: 'Refuser', icon: 'fa-solid fa-times' }
+const neutralActionClass = 'text-repae-gray-700 dark:text-repae-gray-300 hover:bg-gray-50 dark:hover:bg-repae-gray-700'
+
+const statusActions: { status: ApplicationStatus; label: string; icon: string; className: string }[] = [
+  { status: 'VIEWED', label: 'Marquer comme vue', icon: 'fa-solid fa-eye', className: neutralActionClass },
+  { status: 'IN_REVIEW', label: 'Mettre en cours', icon: 'fa-solid fa-clock', className: neutralActionClass },
+  { status: 'ACCEPTED', label: 'Accepter', icon: 'fa-solid fa-check', className: 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10' },
+  { status: 'REJECTED', label: 'Refuser', icon: 'fa-solid fa-times', className: 'text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10' }
 ]
 
 const availableActions = computed(() => {
-  return statusActions.filter(a => a.status !== props.candidature.statut)
+  return statusActions.filter(a => a.status !== props.candidature.status)
 })
 </script>
 
@@ -54,8 +57,8 @@ const availableActions = computed(() => {
     <div class="flex items-start gap-4">
       <!-- Photo -->
       <img
-        :src="candidature.alumni.photo_url"
-        :alt="`${candidature.alumni.prenom} ${candidature.alumni.nom}`"
+        :src="candidature.candidate.photoUrl || undefined"
+        :alt="candidateFullName(candidature.candidate)"
         class="w-14 h-14 rounded-full object-cover border-2 border-gray-100 dark:border-repae-gray-700"
       />
 
@@ -64,65 +67,67 @@ const availableActions = computed(() => {
         <div class="flex items-start justify-between gap-2">
           <div>
             <h3 class="font-semibold font-brand text-repae-gray-900 dark:text-white">
-              {{ candidature.alumni.prenom }} {{ candidature.alumni.nom }}
+              {{ candidateFullName(candidature.candidate) }}
             </h3>
-            <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400">
-              {{ candidature.alumni.poste_actuel }}
+            <p v-if="candidature.candidate.currentPosition" class="text-sm text-repae-gray-500 dark:text-repae-gray-400">
+              {{ candidature.candidate.currentPosition }}
             </p>
           </div>
 
           <!-- Status badge -->
-          <EspaceEntreprisesCandidaturesStatusBadge :statut="candidature.statut" />
+          <EspaceEntreprisesCandidaturesStatusBadge :status="candidature.status" />
         </div>
 
         <!-- Meta info -->
         <div class="flex items-center gap-3 mt-2 text-xs text-repae-gray-400 flex-wrap">
-          <span class="flex items-center gap-1">
+          <span v-if="candidature.candidate.promotion" class="flex items-center gap-1">
             <font-awesome-icon icon="fa-solid fa-graduation-cap" />
-            Promo {{ candidature.alumni.promotion }}
+            Promo {{ candidature.candidate.promotion }}
           </span>
-          <span class="flex items-center gap-1">
+          <span v-if="candidature.candidate.city" class="flex items-center gap-1">
             <font-awesome-icon icon="fa-solid fa-map-marker-alt" />
-            {{ candidature.alumni.ville }}
+            {{ candidature.candidate.city }}
           </span>
+          <!-- Disponibilité : HORS BACKEND -->
           <span
+            v-if="candidature.candidate.availability"
             :class="[
               'px-2 py-0.5 rounded-full',
-              disponibiliteConfig[candidature.alumni.disponibilite].color
+              availabilityConfig[candidature.candidate.availability].color
             ]"
           >
-            {{ disponibiliteConfig[candidature.alumni.disponibilite].label }}
+            {{ availabilityConfig[candidature.candidate.availability].label }}
           </span>
         </div>
       </div>
     </div>
 
-    <!-- Competences -->
-    <div class="mt-4 flex flex-wrap gap-1.5">
+    <!-- Compétences -->
+    <div v-if="candidature.candidate.skills?.length" class="mt-4 flex flex-wrap gap-1.5">
       <span
-        v-for="competence in candidature.alumni.competences.slice(0, 4)"
-        :key="competence"
+        v-for="skill in candidature.candidate.skills.slice(0, 4)"
+        :key="skill.id"
         class="px-2 py-0.5 bg-gray-100 dark:bg-repae-gray-700 text-repae-gray-600 dark:text-repae-gray-300 rounded text-xs"
       >
-        {{ competence }}
+        {{ skill.name }}
       </span>
       <span
-        v-if="candidature.alumni.competences.length > 4"
+        v-if="candidature.candidate.skills.length > 4"
         class="px-2 py-0.5 text-repae-gray-400 text-xs"
       >
-        +{{ candidature.alumni.competences.length - 4 }}
+        +{{ candidature.candidate.skills.length - 4 }}
       </span>
     </div>
 
-    <!-- Note recruteur si presente -->
+    <!-- Note recruteur si présente -->
     <div
-      v-if="candidature.note_recruteur"
+      v-if="candidature.recruiterNote"
       class="mt-4 p-3 bg-amber-50 dark:bg-amber-500/10 rounded-lg border border-amber-200 dark:border-amber-500/20"
     >
       <div class="flex items-start gap-2">
         <font-awesome-icon icon="fa-solid fa-sticky-note" class="text-amber-500 text-sm mt-0.5" />
         <p class="text-sm text-amber-800 dark:text-amber-300">
-          {{ candidature.note_recruteur }}
+          {{ candidature.recruiterNote }}
         </p>
       </div>
     </div>
@@ -130,7 +135,7 @@ const availableActions = computed(() => {
     <!-- Footer -->
     <div class="mt-4 pt-4 border-t border-gray-100 dark:border-repae-gray-700 flex items-center justify-between">
       <div class="text-xs text-repae-gray-400">
-        <span>Candidature du {{ formatDate(candidature.date_candidature) }}</span>
+        <span>Candidature du {{ formatDate(candidature.createdAt) }}</span>
         <span class="mx-2">-</span>
         <span>{{ daysSinceApplication }}</span>
       </div>
@@ -142,7 +147,7 @@ const availableActions = computed(() => {
           class="px-3 py-1.5 text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 rounded-lg transition-colors flex items-center gap-1.5"
         >
           <font-awesome-icon icon="fa-solid fa-eye" />
-          Voir le detail
+          Voir le détail
         </NuxtLink>
 
         <!-- Dropdown actions -->
@@ -173,11 +178,7 @@ const availableActions = computed(() => {
                 type="button"
                 :class="[
                   'w-full px-4 py-2 text-left text-sm flex items-center gap-2 cursor-pointer',
-                  action.status === 'acceptee'
-                    ? 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10'
-                    : action.status === 'refusee'
-                      ? 'text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10'
-                      : 'text-repae-gray-700 dark:text-repae-gray-300 hover:bg-gray-50 dark:hover:bg-repae-gray-700'
+                  action.className
                 ]"
                 @click="emit('update-status', candidature.id, action.status)"
               >
@@ -186,12 +187,13 @@ const availableActions = computed(() => {
               </button>
               <hr class="my-1 border-gray-200 dark:border-repae-gray-700" />
               <a
-                :href="candidature.cv_url"
+                v-if="candidature.cvUrl"
+                :href="candidature.cvUrl"
                 target="_blank"
                 class="w-full px-4 py-2 text-left text-sm text-repae-gray-700 dark:text-repae-gray-300 hover:bg-gray-50 dark:hover:bg-repae-gray-700 flex items-center gap-2"
               >
                 <font-awesome-icon icon="fa-solid fa-file-pdf" class="w-4 text-red-500" />
-                Telecharger CV
+                Télécharger CV
               </a>
             </div>
           </Transition>

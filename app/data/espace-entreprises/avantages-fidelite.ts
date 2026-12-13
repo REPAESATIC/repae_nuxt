@@ -1,316 +1,304 @@
-// Donnees mock des avantages du programme de fidelite
+// Données mock du catalogue d'avantages du programme de fidélité — aucun backend à ce jour.
+// Types : app/types/loyalty.ts. Libellés et couleurs : app/utils/loyalty-labels.ts.
 
-import type { BadgeNiveau } from './fidelite'
+import type { LoyaltyRedemption, LoyaltyReward, LoyaltyTier } from '~/types/loyalty'
+import { loyaltyTierConfig } from '~/utils/loyalty-labels'
+import { currentLoyaltyAccount, isTierAtLeast } from '~/data/espace-entreprises/fidelite'
 
-export type CategorieAvantage = 'visibilite' | 'recrutement' | 'evenement' | 'support' | 'exclusif'
+const rewardId = (index: number): string => `f3000000-0000-4000-8000-${String(index).padStart(12, '0')}`
+const REWARDS_CREATED_AT = '2023-09-01T08:00:00.000Z'
 
-export interface Avantage {
-  id: string
-  titre: string
-  description: string
-  description_longue: string
-  cout_points: number
-  badge_minimum: BadgeNiveau
-  categorie: CategorieAvantage
-  icone: string
-  disponible: boolean
-  stock?: number // undefined = illimite
-  duree?: string // ex: "7 jours", "1 mois"
-}
-
-export interface AvantageUtilise {
-  id: string
-  avantage_id: string
-  date_utilisation: string
-  date_expiration?: string
-  statut: 'actif' | 'expire' | 'utilise'
-}
-
-// Configuration des categories
-export const categoriesConfig: Record<CategorieAvantage, { label: string; color: string; bgColor: string }> = {
-  visibilite: {
-    label: 'Visibilite',
-    color: 'text-amber-600 dark:text-amber-400',
-    bgColor: 'bg-amber-100 dark:bg-amber-500/20'
-  },
-  recrutement: {
-    label: 'Recrutement',
-    color: 'text-emerald-600 dark:text-emerald-400',
-    bgColor: 'bg-emerald-100 dark:bg-emerald-500/20'
-  },
-  evenement: {
-    label: 'Evenements',
-    color: 'text-blue-600 dark:text-blue-400',
-    bgColor: 'bg-blue-100 dark:bg-blue-500/20'
-  },
-  support: {
-    label: 'Support',
-    color: 'text-purple-600 dark:text-purple-400',
-    bgColor: 'bg-purple-100 dark:bg-purple-500/20'
-  },
-  exclusif: {
-    label: 'Exclusif',
-    color: 'text-pink-600 dark:text-pink-400',
-    bgColor: 'bg-pink-100 dark:bg-pink-500/20'
-  }
-}
-
-// Liste des avantages disponibles
-export const avantagesList: Avantage[] = [
-  // Visibilite
+export const loyaltyRewardsMock: LoyaltyReward[] = [
   {
-    id: '1',
-    titre: 'Mise en avant offre',
-    description: 'Votre offre apparait en tete de liste',
-    description_longue: 'Boostez la visibilite de votre offre d\'emploi ou de stage en la placant en tete des resultats de recherche pendant 7 jours. Les candidats verront votre offre en premier.',
-    cout_points: 50,
-    badge_minimum: 'bronze',
-    categorie: 'visibilite',
-    icone: 'fa-solid fa-star',
-    disponible: true,
-    duree: '7 jours'
+    id: rewardId(1),
+    title: 'Mise en avant offre',
+    summary: 'Votre offre apparaît en tête de liste',
+    description: 'Boostez la visibilité de votre offre d\'emploi ou de stage en la plaçant en tête des résultats de recherche pendant 7 jours. Les candidats verront votre offre en premier.',
+    pointsCost: 50,
+    minTier: 'BRONZE',
+    category: 'VISIBILITY',
+    icon: 'fa-solid fa-star',
+    isAvailable: true,
+    stock: null,
+    durationDays: 7,
+    createdAt: REWARDS_CREATED_AT,
+    updatedAt: REWARDS_CREATED_AT,
   },
   {
-    id: '2',
-    titre: 'Badge entreprise premium',
-    description: 'Badge distinctif sur votre profil',
-    description_longue: 'Affichez un badge "Entreprise Premium" sur toutes vos offres et votre profil entreprise pour inspirer confiance aux candidats.',
-    cout_points: 100,
-    badge_minimum: 'silver',
-    categorie: 'visibilite',
-    icone: 'fa-solid fa-crown',
-    disponible: true,
-    duree: '1 mois'
+    id: rewardId(2),
+    title: 'Badge entreprise premium',
+    summary: 'Badge distinctif sur votre profil',
+    description: 'Affichez un badge "Entreprise Premium" sur toutes vos offres et votre profil entreprise pour inspirer confiance aux candidats.',
+    pointsCost: 100,
+    minTier: 'SILVER',
+    category: 'VISIBILITY',
+    icon: 'fa-solid fa-crown',
+    isAvailable: true,
+    stock: null,
+    durationDays: 30,
+    createdAt: REWARDS_CREATED_AT,
+    updatedAt: REWARDS_CREATED_AT,
   },
   {
-    id: '3',
-    titre: 'Banniere personnalisee',
-    description: 'Banniere sur la page d\'accueil',
-    description_longue: 'Affichez une banniere publicitaire de votre entreprise sur la page d\'accueil du site REPAE pendant une semaine.',
-    cout_points: 300,
-    badge_minimum: 'gold',
-    categorie: 'visibilite',
-    icone: 'fa-solid fa-image',
-    disponible: true,
+    id: rewardId(3),
+    title: 'Bannière personnalisée',
+    summary: 'Bannière sur la page d\'accueil',
+    description: 'Affichez une bannière publicitaire de votre entreprise sur la page d\'accueil du site REPAE pendant une semaine.',
+    pointsCost: 300,
+    minTier: 'GOLD',
+    category: 'VISIBILITY',
+    icon: 'fa-solid fa-image',
+    isAvailable: true,
     stock: 2,
-    duree: '7 jours'
-  },
-
-  // Recrutement
-  {
-    id: '4',
-    titre: 'Acces CV complet',
-    description: 'Telechargez le CV PDF d\'un candidat',
-    description_longue: 'Accedez au CV complet d\'un candidat au format PDF, incluant toutes ses experiences, formations et coordonnees de contact.',
-    cout_points: 20,
-    badge_minimum: 'bronze',
-    categorie: 'recrutement',
-    icone: 'fa-solid fa-file-pdf',
-    disponible: true
+    durationDays: 7,
+    createdAt: REWARDS_CREATED_AT,
+    updatedAt: REWARDS_CREATED_AT,
   },
   {
-    id: '5',
-    titre: 'Pack 10 CV',
-    description: 'Telechargez 10 CV au format PDF',
-    description_longue: 'Economisez avec ce pack de 10 telechargements de CV. Ideal pour les campagnes de recrutement intensives.',
-    cout_points: 150,
-    badge_minimum: 'silver',
-    categorie: 'recrutement',
-    icone: 'fa-solid fa-layer-group',
-    disponible: true
+    id: rewardId(4),
+    title: 'Accès CV complet',
+    summary: 'Téléchargez le CV PDF d\'un candidat',
+    description: 'Accédez au CV complet d\'un candidat au format PDF, incluant toutes ses expériences, formations et coordonnées de contact.',
+    pointsCost: 20,
+    minTier: 'BRONZE',
+    category: 'RECRUITMENT',
+    icon: 'fa-solid fa-file-pdf',
+    isAvailable: true,
+    stock: null,
+    durationDays: null,
+    createdAt: REWARDS_CREATED_AT,
+    updatedAt: REWARDS_CREATED_AT,
   },
   {
-    id: '6',
-    titre: 'Alerte talents',
-    description: 'Notification pour nouveaux profils',
-    description_longue: 'Recevez une alerte email des que de nouveaux profils correspondant a vos criteres de recherche s\'inscrivent sur la plateforme.',
-    cout_points: 75,
-    badge_minimum: 'silver',
-    categorie: 'recrutement',
-    icone: 'fa-solid fa-bell',
-    disponible: true,
-    duree: '1 mois'
+    id: rewardId(5),
+    title: 'Pack 10 CV',
+    summary: 'Téléchargez 10 CV au format PDF',
+    description: 'Économisez avec ce pack de 10 téléchargements de CV. Idéal pour les campagnes de recrutement intensives.',
+    pointsCost: 150,
+    minTier: 'SILVER',
+    category: 'RECRUITMENT',
+    icon: 'fa-solid fa-layer-group',
+    isAvailable: true,
+    stock: null,
+    durationDays: null,
+    createdAt: REWARDS_CREATED_AT,
+    updatedAt: REWARDS_CREATED_AT,
   },
   {
-    id: '7',
-    titre: 'Acces anticipé talents',
-    description: 'Voyez les profils avant les autres',
-    description_longue: 'Beneficiez d\'un acces exclusif aux nouveaux profils IT 48h avant leur publication generale sur la plateforme.',
-    cout_points: 200,
-    badge_minimum: 'gold',
-    categorie: 'recrutement',
-    icone: 'fa-solid fa-rocket',
-    disponible: true,
-    duree: '1 mois'
-  },
-
-  // Evenements
-  {
-    id: '8',
-    titre: 'Place evenement REPAE',
-    description: 'Inscription gratuite a un evenement',
-    description_longue: 'Obtenez une place gratuite pour participer au prochain evenement networking organise par REPAE.',
-    cout_points: 30,
-    badge_minimum: 'bronze',
-    categorie: 'evenement',
-    icone: 'fa-solid fa-calendar-check',
-    disponible: true,
-    stock: 5
+    id: rewardId(6),
+    title: 'Alerte talents',
+    summary: 'Notification pour nouveaux profils',
+    description: 'Recevez une alerte email dès que de nouveaux profils correspondant à vos critères de recherche s\'inscrivent sur la plateforme.',
+    pointsCost: 75,
+    minTier: 'SILVER',
+    category: 'RECRUITMENT',
+    icon: 'fa-solid fa-bell',
+    isAvailable: true,
+    stock: null,
+    durationDays: 30,
+    createdAt: REWARDS_CREATED_AT,
+    updatedAt: REWARDS_CREATED_AT,
   },
   {
-    id: '9',
-    titre: 'Stand salon emploi',
-    description: 'Stand au prochain salon emploi REPAE',
-    description_longue: 'Reservez un stand lors du prochain salon de l\'emploi IT organise par REPAE. Rencontrez directement les talents.',
-    cout_points: 500,
-    badge_minimum: 'gold',
-    categorie: 'evenement',
-    icone: 'fa-solid fa-store',
-    disponible: true,
-    stock: 3
+    id: rewardId(7),
+    title: 'Accès anticipé talents',
+    summary: 'Voyez les profils avant les autres',
+    description: 'Bénéficiez d\'un accès exclusif aux nouveaux profils IT 48h avant leur publication générale sur la plateforme.',
+    pointsCost: 200,
+    minTier: 'GOLD',
+    category: 'RECRUITMENT',
+    icon: 'fa-solid fa-rocket',
+    isAvailable: true,
+    stock: null,
+    durationDays: 30,
+    createdAt: REWARDS_CREATED_AT,
+    updatedAt: REWARDS_CREATED_AT,
   },
   {
-    id: '10',
-    titre: 'Evenement recrutement dedie',
-    description: 'Organisez votre propre evenement',
-    description_longue: 'REPAE organise pour vous un evenement de recrutement dedie avec une selection de candidats correspondant a vos besoins.',
-    cout_points: 1000,
-    badge_minimum: 'platinum',
-    categorie: 'evenement',
-    icone: 'fa-solid fa-users',
-    disponible: true,
-    stock: 1
-  },
-
-  // Support
-  {
-    id: '11',
-    titre: 'Conseil RH 30min',
-    description: 'Session conseil avec expert RH',
-    description_longue: 'Beneficiez de 30 minutes de conseil personnalise avec un expert RH partenaire de REPAE pour optimiser votre strategie de recrutement.',
-    cout_points: 100,
-    badge_minimum: 'silver',
-    categorie: 'support',
-    icone: 'fa-solid fa-headset',
-    disponible: true
+    id: rewardId(8),
+    title: 'Place événement REPAE',
+    summary: 'Inscription gratuite à un événement',
+    description: 'Obtenez une place gratuite pour participer au prochain événement networking organisé par REPAE.',
+    pointsCost: 30,
+    minTier: 'BRONZE',
+    category: 'EVENT',
+    icon: 'fa-solid fa-calendar-check',
+    isAvailable: true,
+    stock: 5,
+    durationDays: null,
+    createdAt: REWARDS_CREATED_AT,
+    updatedAt: REWARDS_CREATED_AT,
   },
   {
-    id: '12',
-    titre: 'Redaction offre pro',
-    description: 'Redaction professionnelle de votre offre',
-    description_longue: 'Notre equipe redige votre offre d\'emploi de maniere professionnelle pour maximiser son attractivite aupres des candidats.',
-    cout_points: 80,
-    badge_minimum: 'silver',
-    categorie: 'support',
-    icone: 'fa-solid fa-pen',
-    disponible: true
+    id: rewardId(9),
+    title: 'Stand salon emploi',
+    summary: 'Stand au prochain salon emploi REPAE',
+    description: 'Réservez un stand lors du prochain salon de l\'emploi IT organisé par REPAE. Rencontrez directement les talents.',
+    pointsCost: 500,
+    minTier: 'GOLD',
+    category: 'EVENT',
+    icon: 'fa-solid fa-store',
+    isAvailable: true,
+    stock: 3,
+    durationDays: null,
+    createdAt: REWARDS_CREATED_AT,
+    updatedAt: REWARDS_CREATED_AT,
   },
-
-  // Exclusif
   {
-    id: '13',
-    titre: 'Partenariat annuel',
-    description: 'Devenez partenaire officiel REPAE',
-    description_longue: 'Statut de partenaire officiel REPAE pendant 1 an avec logo sur le site, mentions dans les communications et acces a tous les evenements.',
-    cout_points: 2000,
-    badge_minimum: 'platinum',
-    categorie: 'exclusif',
-    icone: 'fa-solid fa-handshake',
-    disponible: true,
+    id: rewardId(10),
+    title: 'Événement recrutement dédié',
+    summary: 'Organisez votre propre événement',
+    description: 'REPAE organise pour vous un événement de recrutement dédié avec une sélection de candidats correspondant à vos besoins.',
+    pointsCost: 1000,
+    minTier: 'PLATINUM',
+    category: 'EVENT',
+    icon: 'fa-solid fa-users',
+    isAvailable: true,
+    stock: 1,
+    durationDays: null,
+    createdAt: REWARDS_CREATED_AT,
+    updatedAt: REWARDS_CREATED_AT,
+  },
+  {
+    id: rewardId(11),
+    title: 'Conseil RH 30min',
+    summary: 'Session conseil avec expert RH',
+    description: 'Bénéficiez de 30 minutes de conseil personnalisé avec un expert RH partenaire de REPAE pour optimiser votre stratégie de recrutement.',
+    pointsCost: 100,
+    minTier: 'SILVER',
+    category: 'SUPPORT',
+    icon: 'fa-solid fa-headset',
+    isAvailable: true,
+    stock: null,
+    durationDays: null,
+    createdAt: REWARDS_CREATED_AT,
+    updatedAt: REWARDS_CREATED_AT,
+  },
+  {
+    id: rewardId(12),
+    title: 'Rédaction offre pro',
+    summary: 'Rédaction professionnelle de votre offre',
+    description: 'Notre équipe rédige votre offre d\'emploi de manière professionnelle pour maximiser son attractivité auprès des candidats.',
+    pointsCost: 80,
+    minTier: 'SILVER',
+    category: 'SUPPORT',
+    icon: 'fa-solid fa-pen',
+    isAvailable: true,
+    stock: null,
+    durationDays: null,
+    createdAt: REWARDS_CREATED_AT,
+    updatedAt: REWARDS_CREATED_AT,
+  },
+  {
+    id: rewardId(13),
+    title: 'Partenariat annuel',
+    summary: 'Devenez partenaire officiel REPAE',
+    description: 'Statut de partenaire officiel REPAE pendant 1 an avec logo sur le site, mentions dans les communications et accès à tous les événements.',
+    pointsCost: 2000,
+    minTier: 'PLATINUM',
+    category: 'EXCLUSIVE',
+    icon: 'fa-solid fa-handshake',
+    isAvailable: true,
     stock: 2,
-    duree: '1 an'
+    durationDays: 365,
+    createdAt: REWARDS_CREATED_AT,
+    updatedAt: REWARDS_CREATED_AT,
   },
   {
-    id: '14',
-    titre: 'Formation recrutement IT',
-    description: 'Formation exclusive recrutement tech',
-    description_longue: 'Participez a une formation exclusive sur les bonnes pratiques de recrutement dans le secteur IT, animee par des experts.',
-    cout_points: 300,
-    badge_minimum: 'gold',
-    categorie: 'exclusif',
-    icone: 'fa-solid fa-graduation-cap',
-    disponible: true,
-    stock: 10
-  }
+    id: rewardId(14),
+    title: 'Formation recrutement IT',
+    summary: 'Formation exclusive recrutement tech',
+    description: 'Participez à une formation exclusive sur les bonnes pratiques de recrutement dans le secteur IT, animée par des experts.',
+    pointsCost: 300,
+    minTier: 'GOLD',
+    category: 'EXCLUSIVE',
+    icon: 'fa-solid fa-graduation-cap',
+    isAvailable: true,
+    stock: 10,
+    durationDays: null,
+    createdAt: REWARDS_CREATED_AT,
+    updatedAt: REWARDS_CREATED_AT,
+  },
 ]
 
-// Historique des avantages utilises (mock)
-export const avantagesUtilisesMock: AvantageUtilise[] = [
+// Historique des avantages échangés par l'entreprise connectée
+export const loyaltyRedemptionsMock: LoyaltyRedemption[] = [
   {
-    id: 'u1',
-    avantage_id: '1',
-    date_utilisation: '2024-01-15',
-    date_expiration: '2024-01-22',
-    statut: 'expire'
+    id: 'f4000000-0000-4000-8000-000000000001',
+    loyaltyAccountId: currentLoyaltyAccount.id,
+    rewardId: rewardId(1),
+    pointsSpent: 50,
+    redeemedAt: '2024-01-15T10:00:00.000Z',
+    expiresAt: '2024-01-22T10:00:00.000Z',
+    status: 'EXPIRED',
+    createdAt: '2024-01-15T10:00:00.000Z',
+    updatedAt: '2024-01-22T10:00:00.000Z',
   },
   {
-    id: 'u2',
-    avantage_id: '4',
-    date_utilisation: '2024-01-18',
-    statut: 'utilise'
+    id: 'f4000000-0000-4000-8000-000000000002',
+    loyaltyAccountId: currentLoyaltyAccount.id,
+    rewardId: rewardId(4),
+    pointsSpent: 20,
+    redeemedAt: '2024-01-18T10:00:00.000Z',
+    expiresAt: null,
+    status: 'USED',
+    createdAt: '2024-01-18T10:00:00.000Z',
+    updatedAt: '2024-01-18T10:00:00.000Z',
   },
   {
-    id: 'u3',
-    avantage_id: '2',
-    date_utilisation: '2024-01-10',
-    date_expiration: '2024-02-10',
-    statut: 'actif'
-  }
+    id: 'f4000000-0000-4000-8000-000000000003',
+    loyaltyAccountId: currentLoyaltyAccount.id,
+    rewardId: rewardId(2),
+    pointsSpent: 100,
+    redeemedAt: '2024-01-10T10:00:00.000Z',
+    expiresAt: '2024-02-09T10:00:00.000Z',
+    status: 'ACTIVE',
+    createdAt: '2024-01-10T10:00:00.000Z',
+    updatedAt: '2024-01-10T10:00:00.000Z',
+  },
 ]
 
 // Fonctions utilitaires
-export const getAvantageById = (id: string): Avantage | undefined => {
-  return avantagesList.find(a => a.id === id)
+export const getRewardById = (id: string): LoyaltyReward | undefined => {
+  return loyaltyRewardsMock.find(r => r.id === id)
 }
 
-export const getAvantagesByCategorie = (categorie: CategorieAvantage): Avantage[] => {
-  return avantagesList.filter(a => a.categorie === categorie)
+/** Date d'expiration d'un avantage échangé à `redeemedAt`, d'après `durationDays` (`null` si sans durée). */
+export const computeRedemptionExpiry = (reward: LoyaltyReward, redeemedAt: Date): string | null => {
+  if (!reward.durationDays) return null
+  return new Date(redeemedAt.getTime() + reward.durationDays * 24 * 60 * 60 * 1000).toISOString()
 }
 
-export const getAvantagesDisponibles = (badgeActuel: BadgeNiveau, pointsActuels: number): Avantage[] => {
-  const badgeOrder: BadgeNiveau[] = ['bronze', 'silver', 'gold', 'platinum']
-  const currentBadgeIndex = badgeOrder.indexOf(badgeActuel)
-
-  return avantagesList.filter(a => {
-    const requiredBadgeIndex = badgeOrder.indexOf(a.badge_minimum)
-    return requiredBadgeIndex <= currentBadgeIndex && a.disponible
-  })
-}
-
-export const canRedeemAvantage = (
-  avantage: Avantage,
-  badgeActuel: BadgeNiveau,
-  pointsActuels: number
+export const canRedeemReward = (
+  reward: LoyaltyReward,
+  tier: LoyaltyTier,
+  pointsBalance: number,
 ): { canRedeem: boolean; reason?: string } => {
-  const badgeOrder: BadgeNiveau[] = ['bronze', 'silver', 'gold', 'platinum']
-  const currentBadgeIndex = badgeOrder.indexOf(badgeActuel)
-  const requiredBadgeIndex = badgeOrder.indexOf(avantage.badge_minimum)
-
-  if (requiredBadgeIndex > currentBadgeIndex) {
+  if (!isTierAtLeast(tier, reward.minTier)) {
     return {
       canRedeem: false,
-      reason: `Necessite le badge ${avantage.badge_minimum}`
+      reason: `Nécessite le badge ${loyaltyTierConfig[reward.minTier].label}`,
     }
   }
 
-  if (pointsActuels < avantage.cout_points) {
+  if (pointsBalance < reward.pointsCost) {
     return {
       canRedeem: false,
-      reason: `Il vous manque ${avantage.cout_points - pointsActuels} points`
+      reason: `Il vous manque ${reward.pointsCost - pointsBalance} points`,
     }
   }
 
-  if (avantage.stock !== undefined && avantage.stock <= 0) {
+  if (reward.stock != null && reward.stock <= 0) {
     return {
       canRedeem: false,
-      reason: 'Stock epuise'
+      reason: 'Stock épuisé',
     }
   }
 
-  if (!avantage.disponible) {
+  if (!reward.isAvailable) {
     return {
       canRedeem: false,
-      reason: 'Non disponible actuellement'
+      reason: 'Non disponible actuellement',
     }
   }
 

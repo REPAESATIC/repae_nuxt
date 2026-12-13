@@ -1,30 +1,16 @@
 <script setup lang="ts">
-import type { Badge, BadgeNiveau } from '~/data/espace-entreprises/fidelite'
-import { badgesConfig } from '~/data/espace-entreprises/fidelite'
+import type { LoyaltyTier } from '~/types/loyalty'
+import { getLoyaltyTierDefinition } from '~/data/espace-entreprises/fidelite'
+import { loyaltyTierConfig } from '~/utils/loyalty-labels'
 
 const props = defineProps<{
-  badge: BadgeNiveau
+  tier: LoyaltyTier
   points: number
-  entrepriseNom: string
+  companyName: string
 }>()
 
-const currentBadge = computed(() => badgesConfig[props.badge])
-
-// Badge icon colors for visual effect
-const badgeIconStyle = computed(() => {
-  switch (props.badge) {
-    case 'bronze':
-      return 'text-amber-600'
-    case 'silver':
-      return 'text-gray-400'
-    case 'gold':
-      return 'text-yellow-500'
-    case 'platinum':
-      return 'text-purple-500'
-    default:
-      return 'text-amber-600'
-  }
-})
+const tierDisplay = computed(() => loyaltyTierConfig[props.tier])
+const perks = computed(() => getLoyaltyTierDefinition(props.tier).perks)
 </script>
 
 <template>
@@ -39,8 +25,8 @@ const badgeIconStyle = computed(() => {
           ]"
         >
           <font-awesome-icon
-            :icon="currentBadge.icon"
-            :class="['text-5xl', badgeIconStyle]"
+            :icon="tierDisplay.icon"
+            :class="['text-5xl', tierDisplay.iconColor]"
           />
         </div>
         <!-- Badge level indicator -->
@@ -48,21 +34,21 @@ const badgeIconStyle = computed(() => {
           :class="[
             'absolute -bottom-1 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-xs font-bold uppercase',
             'bg-white shadow-lg',
-            currentBadge.textColor
+            tierDisplay.textColor
           ]"
         >
-          {{ currentBadge.nom }}
+          {{ tierDisplay.label }}
         </div>
       </div>
 
       <!-- Info -->
       <div class="flex-1 text-center md:text-left">
-        <p class="text-white/80 text-sm mb-1">Programme Fidelite Recruteur</p>
+        <p class="text-white/80 text-sm mb-1">Programme Fidélité Recruteur</p>
         <h1 class="text-2xl md:text-3xl font-bold font-brand mb-2">
-          {{ entrepriseNom }}
+          {{ companyName }}
         </h1>
         <p class="text-white/90 text-lg">
-          Membre <span class="font-semibold">{{ currentBadge.nom }}</span>
+          Membre <span class="font-semibold">{{ tierDisplay.label }}</span>
         </p>
 
         <!-- Points display -->
@@ -78,18 +64,18 @@ const badgeIconStyle = computed(() => {
         <p class="text-sm text-white/80 mb-3">Vos avantages actuels :</p>
         <ul class="space-y-2">
           <li
-            v-for="(avantage, index) in currentBadge.avantages.slice(0, 3)"
+            v-for="(perk, index) in perks.slice(0, 3)"
             :key="index"
             class="flex items-start gap-2 text-sm text-white/90"
           >
             <font-awesome-icon icon="fa-solid fa-check" class="text-emerald-300 mt-0.5 text-xs" />
-            {{ avantage }}
+            {{ perk }}
           </li>
           <li
-            v-if="currentBadge.avantages.length > 3"
+            v-if="perks.length > 3"
             class="text-sm text-white/70 pl-5"
           >
-            +{{ currentBadge.avantages.length - 3 }} autres avantages
+            +{{ perks.length - 3 }} autres avantages
           </li>
         </ul>
       </div>

@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { activeOffers } from '@/data/espace-entreprises/recent-candidatures'
+import type { JobOffer } from '~/types/job'
+import { contractTypeConfig } from '~/utils/labels'
+import { isInternshipOffer } from '~/utils/job-labels'
+import { getCompanyJobOffers } from '~/data/jobs/job-offers'
+import { currentCompany } from '~/data/espace-entreprises/current-entreprise'
+
+// Offres en ligne de l'entreprise connectée (emploi et stages), les plus récentes d'abord
+const publishedOffers: JobOffer[] = getCompanyJobOffers(currentCompany.id)
+  .filter(o => o.status === 'PUBLISHED')
+  .sort((a, b) => new Date(b.publishedAt ?? b.createdAt).getTime() - new Date(a.publishedAt ?? a.createdAt).getTime())
 
 // Calculate days remaining
 const getDaysRemaining = (expirationDate: string) => {
@@ -12,16 +21,14 @@ const getDaysRemaining = (expirationDate: string) => {
 
 // Get status for days remaining
 const getExpirationStatus = (days: number) => {
-  if (days <= 0) return { label: 'Expiree', color: 'text-red-500', urgent: true }
+  if (days <= 0) return { label: 'Expirée', color: 'text-red-500', urgent: true }
   if (days <= 3) return { label: `${days}j restants`, color: 'text-red-500', urgent: true }
   if (days <= 7) return { label: `${days}j restants`, color: 'text-amber-500', urgent: false }
   return { label: `${days}j restants`, color: 'text-repae-gray-400', urgent: false }
 }
 
 // Only show active offers (not paused)
-const displayOffers = computed(() =>
-  activeOffers.filter(o => o.statut === 'publiee').slice(0, 4)
-)
+const displayOffers = computed(() => publishedOffers.slice(0, 4))
 </script>
 
 <template>
@@ -37,7 +44,7 @@ const displayOffers = computed(() =>
             Offres actives
           </h3>
           <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400">
-            {{ activeOffers.filter(o => o.statut === 'publiee').length }} offres en ligne
+            {{ publishedOffers.length }} offres en ligne
           </p>
         </div>
       </div>
@@ -45,7 +52,7 @@ const displayOffers = computed(() =>
         to="/espace-entreprises/offres"
         class="text-sm text-emerald-500 hover:text-emerald-600 font-medium flex items-center gap-1"
       >
-        Gerer
+        Gérer
         <font-awesome-icon icon="fa-solid fa-arrow-right" class="text-xs" />
       </NuxtLink>
     </div>
@@ -63,33 +70,33 @@ const displayOffers = computed(() =>
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 mb-1">
               <p class="font-medium font-brand text-sm text-repae-gray-900 dark:text-white truncate">
-                {{ offre.titre }}
+                {{ offre.title }}
               </p>
               <span
                 :class="[
                   'text-xs px-2 py-0.5 rounded-full flex-shrink-0',
-                  offre.type === 'stage'
+                  isInternshipOffer(offre)
                     ? 'bg-purple-100 dark:bg-purple-500/20 text-purple-600 dark:text-purple-400'
                     : 'bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400'
                 ]"
               >
-                {{ offre.type === 'stage' ? 'Stage' : offre.type_contrat?.toUpperCase() }}
+                {{ contractTypeConfig[offre.contractType].label }}
               </span>
             </div>
             <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400">
-              {{ offre.lieu }}
+              {{ offre.city }}
             </p>
           </div>
 
           <!-- Expiration -->
-          <div class="text-right flex-shrink-0">
+          <div v-if="offre.applicationDeadline" class="text-right flex-shrink-0">
             <span
               :class="[
                 'text-xs font-medium',
-                getExpirationStatus(getDaysRemaining(offre.date_expiration)).color
+                getExpirationStatus(getDaysRemaining(offre.applicationDeadline)).color
               ]"
             >
-              {{ getExpirationStatus(getDaysRemaining(offre.date_expiration)).label }}
+              {{ getExpirationStatus(getDaysRemaining(offre.applicationDeadline)).label }}
             </span>
           </div>
         </div>
@@ -98,11 +105,11 @@ const displayOffers = computed(() =>
         <div class="flex items-center gap-4 mt-3">
           <div class="flex items-center gap-1.5 text-xs text-repae-gray-500 dark:text-repae-gray-400">
             <font-awesome-icon icon="fa-solid fa-users" class="text-repae-gray-400" />
-            <span>{{ offre.nombre_candidatures }} candidatures</span>
+            <span>{{ offre.applicationCount }} candidatures</span>
           </div>
           <div class="flex items-center gap-1.5 text-xs text-repae-gray-500 dark:text-repae-gray-400">
             <font-awesome-icon icon="fa-solid fa-eye" class="text-repae-gray-400" />
-            <span>{{ offre.nombre_vues }} vues</span>
+            <span>{{ offre.viewCount }} vues</span>
           </div>
         </div>
       </NuxtLink>

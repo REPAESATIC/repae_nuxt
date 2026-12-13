@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import type { CompanySector, CompanySize } from '~/types/company'
+import { COMPANY_SECTORS, COMPANY_SIZES, companySectorConfig, companySizeConfig } from '~/utils/company-labels'
+
 const emit = defineEmits<{
   (e: 'success'): void
 }>()
@@ -8,90 +11,70 @@ const currentStep = ref(1)
 const totalSteps = 3
 const isSubmitting = ref(false)
 
-// Form data
+// Form data — champs alignés sur `PartnerCompany` (app/types/company.ts) + identifiants du compte
 const formData = reactive({
-  // Etape 1 - Entreprise
-  nom: '',
-  secteur_activite: '',
-  taille: '' as '' | 'startup' | 'pme' | 'grande_entreprise',
+  // Étape 1 - Entreprise
+  name: '',
+  sector: '' as '' | CompanySector,
+  size: '' as '' | CompanySize,
   description: '',
 
-  // Etape 2 - Coordonnees
-  adresse: '',
-  ville: '',
-  pays: 'Cote d\'Ivoire',
-  telephone: '',
-  site_web: '',
+  // Étape 2 - Coordonnées
+  address: '',
+  city: '',
+  country: 'Côte d\'Ivoire',
+  phoneNumber: '',
+  websiteUrl: '',
 
-  // Etape 3 - Compte
+  // Étape 3 - Compte
   email: '',
   password: '',
-  password_confirm: '',
-  accept_cgu: false
+  passwordConfirm: '',
+  acceptTerms: false,
 })
 
 // Validation errors
 const errors = reactive<Record<string, string>>({})
 
 // Options
-const secteurs = [
-  'Technologies de l\'information',
-  'Finance et Banque',
-  'Telecommunications',
-  'Energie',
-  'Sante',
-  'Education',
-  'Commerce et Distribution',
-  'Industrie',
-  'Transport et Logistique',
-  'Conseil',
-  'Autre'
-]
-
-const tailles = [
-  { value: 'startup', label: 'Startup (1-10 employes)' },
-  { value: 'pme', label: 'PME (11-250 employes)' },
-  { value: 'grande_entreprise', label: 'Grande entreprise (250+ employes)' }
-]
-
-const pays = [
-  'Cote d\'Ivoire',
-  'Senegal',
+const countries = [
+  'Côte d\'Ivoire',
+  'Sénégal',
   'Cameroun',
   'Burkina Faso',
   'Mali',
-  'Benin',
+  'Bénin',
   'Togo',
   'Niger',
-  'Guinee',
+  'Guinée',
   'Gabon',
   'France',
   'Canada',
-  'Autre'
+  'Autre',
 ]
 
 // Validation functions
 const validateStep1 = () => {
   const newErrors: Record<string, string> = {}
 
-  if (!formData.nom.trim()) {
-    newErrors.nom = 'Le nom de l\'entreprise est requis'
-  } else if (formData.nom.length < 2) {
-    newErrors.nom = 'Le nom doit contenir au moins 2 caracteres'
+  if (!formData.name.trim()) {
+    newErrors.name = 'Le nom de l\'entreprise est requis'
+  } else if (formData.name.length < 2) {
+    newErrors.name = 'Le nom doit contenir au moins 2 caractères'
   }
 
-  if (!formData.secteur_activite) {
-    newErrors.secteur_activite = 'Veuillez selectionner un secteur d\'activite'
+  if (!formData.sector) {
+    newErrors.sector = 'Veuillez sélectionner un secteur d\'activité'
   }
 
-  if (!formData.taille) {
-    newErrors.taille = 'Veuillez selectionner la taille de l\'entreprise'
+  if (!formData.size) {
+    newErrors.size = 'Veuillez sélectionner la taille de l\'entreprise'
   }
 
   if (!formData.description.trim()) {
     newErrors.description = 'Une description est requise'
   } else if (formData.description.length < 50) {
-    newErrors.description = 'La description doit contenir au moins 50 caracteres'
+    newErrors.description = 'La description doit contenir au moins 50 caractères'
   }
 
   Object.assign(errors, newErrors)
@@ -101,26 +84,26 @@ const validateStep1 = () => {
 const validateStep2 = () => {
   const newErrors: Record<string, string> = {}
 
-  if (!formData.adresse.trim()) {
-    newErrors.adresse = 'L\'adresse est requise'
+  if (!formData.address.trim()) {
+    newErrors.address = 'L\'adresse est requise'
   }
 
-  if (!formData.ville.trim()) {
-    newErrors.ville = 'La ville est requise'
+  if (!formData.city.trim()) {
+    newErrors.city = 'La ville est requise'
   }
 
-  if (!formData.pays) {
-    newErrors.pays = 'Veuillez selectionner un pays'
+  if (!formData.country) {
+    newErrors.country = 'Veuillez sélectionner un pays'
   }
 
-  if (!formData.telephone.trim()) {
-    newErrors.telephone = 'Le numero de telephone est requis'
-  } else if (!/^[\d\s+()-]{8,20}$/.test(formData.telephone)) {
-    newErrors.telephone = 'Numero de telephone invalide'
+  if (!formData.phoneNumber.trim()) {
+    newErrors.phoneNumber = 'Le numéro de téléphone est requis'
+  } else if (!/^[\d\s+()-]{8,20}$/.test(formData.phoneNumber)) {
+    newErrors.phoneNumber = 'Numéro de téléphone invalide'
   }
 
-  if (formData.site_web && !/^https?:\/\/.+\..+/.test(formData.site_web)) {
-    newErrors.site_web = 'URL invalide (ex: https://example.com)'
+  if (formData.websiteUrl && !/^https?:\/\/.+\..+/.test(formData.websiteUrl)) {
+    newErrors.websiteUrl = 'URL invalide (ex: https://example.com)'
   }
 
   Object.assign(errors, newErrors)
@@ -144,14 +127,14 @@ const validateStep3 = () => {
     newErrors.password = 'Le mot de passe doit contenir une majuscule, une minuscule et un chiffre'
   }
 
-  if (!formData.password_confirm) {
-    newErrors.password_confirm = 'Veuillez confirmer le mot de passe'
-  } else if (formData.password !== formData.password_confirm) {
-    newErrors.password_confirm = 'Les mots de passe ne correspondent pas'
+  if (!formData.passwordConfirm) {
+    newErrors.passwordConfirm = 'Veuillez confirmer le mot de passe'
+  } else if (formData.password !== formData.passwordConfirm) {
+    newErrors.passwordConfirm = 'Les mots de passe ne correspondent pas'
   }
 
-  if (!formData.accept_cgu) {
-    newErrors.accept_cgu = 'Vous devez accepter les conditions d\'utilisation'
+  if (!formData.acceptTerms) {
+    newErrors.acceptTerms = 'Vous devez accepter les conditions d\'utilisation'
   }
 
   Object.assign(errors, newErrors)
@@ -229,17 +212,17 @@ const submit = async () => {
           </label>
           <input
             id="nom"
-            v-model="formData.nom"
+            v-model="formData.name"
             type="text"
             placeholder="Ex: TechCorp CI"
             :class="[
               'w-full px-4 py-3 rounded-xl border bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white placeholder-repae-gray-400 transition-colors',
-              errors.nom
+              errors.name
                 ? 'border-red-500 focus:ring-red-500/50 focus:border-red-500'
                 : 'border-gray-200 dark:border-repae-gray-700 focus:ring-emerald-500/50 focus:border-emerald-500'
             ]"
           />
-          <p v-if="errors.nom" class="mt-1 text-sm text-red-500">{{ errors.nom }}</p>
+          <p v-if="errors.name" class="mt-1 text-sm text-red-500">{{ errors.name }}</p>
         </div>
 
         <!-- Secteur d'activite -->
@@ -249,20 +232,20 @@ const submit = async () => {
           </label>
           <select
             id="secteur"
-            v-model="formData.secteur_activite"
+            v-model="formData.sector"
             :class="[
               'w-full px-4 py-3 rounded-xl border bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white transition-colors cursor-pointer',
-              errors.secteur_activite
+              errors.sector
                 ? 'border-red-500 focus:ring-red-500/50 focus:border-red-500'
                 : 'border-gray-200 dark:border-repae-gray-700 focus:ring-emerald-500/50 focus:border-emerald-500'
             ]"
           >
-            <option value="">Selectionnez un secteur</option>
-            <option v-for="secteur in secteurs" :key="secteur" :value="secteur">
-              {{ secteur }}
+            <option value="">Sélectionnez un secteur</option>
+            <option v-for="sector in COMPANY_SECTORS" :key="sector" :value="sector">
+              {{ companySectorConfig[sector].label }}
             </option>
           </select>
-          <p v-if="errors.secteur_activite" class="mt-1 text-sm text-red-500">{{ errors.secteur_activite }}</p>
+          <p v-if="errors.sector" class="mt-1 text-sm text-red-500">{{ errors.sector }}</p>
         </div>
 
         <!-- Taille -->
@@ -272,37 +255,37 @@ const submit = async () => {
           </label>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <label
-              v-for="taille in tailles"
-              :key="taille.value"
+              v-for="size in COMPANY_SIZES"
+              :key="size"
               :class="[
                 'flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all',
-                formData.taille === taille.value
+                formData.size === size
                   ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10'
                   : 'border-gray-200 dark:border-repae-gray-700 hover:border-emerald-300 dark:hover:border-emerald-700'
               ]"
             >
               <input
-                v-model="formData.taille"
+                v-model="formData.size"
                 type="radio"
-                :value="taille.value"
+                :value="size"
                 class="sr-only"
               />
               <div
                 :class="[
                   'w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0',
-                  formData.taille === taille.value
+                  formData.size === size
                     ? 'border-emerald-500 bg-emerald-500'
                     : 'border-gray-300 dark:border-repae-gray-600'
                 ]"
               >
-                <div v-if="formData.taille === taille.value" class="w-2 h-2 rounded-full bg-white" />
+                <div v-if="formData.size === size" class="w-2 h-2 rounded-full bg-white" />
               </div>
               <span class="text-sm font-brand text-repae-gray-700 dark:text-repae-gray-300">
-                {{ taille.label }}
+                {{ companySizeConfig[size].label }} ({{ companySizeConfig[size].description }})
               </span>
             </label>
           </div>
-          <p v-if="errors.taille" class="mt-1 text-sm text-red-500">{{ errors.taille }}</p>
+          <p v-if="errors.size" class="mt-1 text-sm text-red-500">{{ errors.size }}</p>
         </div>
 
         <!-- Description -->
@@ -342,17 +325,17 @@ const submit = async () => {
           </label>
           <input
             id="adresse"
-            v-model="formData.adresse"
+            v-model="formData.address"
             type="text"
             placeholder="Ex: 123 Boulevard de la Republique"
             :class="[
               'w-full px-4 py-3 rounded-xl border bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white placeholder-repae-gray-400 transition-colors',
-              errors.adresse
+              errors.address
                 ? 'border-red-500 focus:ring-red-500/50 focus:border-red-500'
                 : 'border-gray-200 dark:border-repae-gray-700 focus:ring-emerald-500/50 focus:border-emerald-500'
             ]"
           />
-          <p v-if="errors.adresse" class="mt-1 text-sm text-red-500">{{ errors.adresse }}</p>
+          <p v-if="errors.address" class="mt-1 text-sm text-red-500">{{ errors.address }}</p>
         </div>
 
         <!-- Ville et Pays -->
@@ -363,17 +346,17 @@ const submit = async () => {
             </label>
             <input
               id="ville"
-              v-model="formData.ville"
+              v-model="formData.city"
               type="text"
               placeholder="Ex: Abidjan"
               :class="[
                 'w-full px-4 py-3 rounded-xl border bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white placeholder-repae-gray-400 transition-colors',
-                errors.ville
+                errors.city
                   ? 'border-red-500 focus:ring-red-500/50 focus:border-red-500'
                   : 'border-gray-200 dark:border-repae-gray-700 focus:ring-emerald-500/50 focus:border-emerald-500'
               ]"
             />
-            <p v-if="errors.ville" class="mt-1 text-sm text-red-500">{{ errors.ville }}</p>
+            <p v-if="errors.city" class="mt-1 text-sm text-red-500">{{ errors.city }}</p>
           </div>
 
           <div>
@@ -382,17 +365,17 @@ const submit = async () => {
             </label>
             <select
               id="pays"
-              v-model="formData.pays"
+              v-model="formData.country"
               :class="[
                 'w-full px-4 py-3 rounded-xl border bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white transition-colors cursor-pointer',
-                errors.pays
+                errors.country
                   ? 'border-red-500 focus:ring-red-500/50 focus:border-red-500'
                   : 'border-gray-200 dark:border-repae-gray-700 focus:ring-emerald-500/50 focus:border-emerald-500'
               ]"
             >
-              <option v-for="p in pays" :key="p" :value="p">{{ p }}</option>
+              <option v-for="c in countries" :key="c" :value="c">{{ c }}</option>
             </select>
-            <p v-if="errors.pays" class="mt-1 text-sm text-red-500">{{ errors.pays }}</p>
+            <p v-if="errors.country" class="mt-1 text-sm text-red-500">{{ errors.country }}</p>
           </div>
         </div>
 
@@ -403,17 +386,17 @@ const submit = async () => {
           </label>
           <input
             id="telephone"
-            v-model="formData.telephone"
+            v-model="formData.phoneNumber"
             type="tel"
             placeholder="Ex: +225 27 20 00 00 00"
             :class="[
               'w-full px-4 py-3 rounded-xl border bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white placeholder-repae-gray-400 transition-colors',
-              errors.telephone
+              errors.phoneNumber
                 ? 'border-red-500 focus:ring-red-500/50 focus:border-red-500'
                 : 'border-gray-200 dark:border-repae-gray-700 focus:ring-emerald-500/50 focus:border-emerald-500'
             ]"
           />
-          <p v-if="errors.telephone" class="mt-1 text-sm text-red-500">{{ errors.telephone }}</p>
+          <p v-if="errors.phoneNumber" class="mt-1 text-sm text-red-500">{{ errors.phoneNumber }}</p>
         </div>
 
         <!-- Site web -->
@@ -423,17 +406,17 @@ const submit = async () => {
           </label>
           <input
             id="site_web"
-            v-model="formData.site_web"
+            v-model="formData.websiteUrl"
             type="url"
             placeholder="Ex: https://www.votreentreprise.com"
             :class="[
               'w-full px-4 py-3 rounded-xl border bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white placeholder-repae-gray-400 transition-colors',
-              errors.site_web
+              errors.websiteUrl
                 ? 'border-red-500 focus:ring-red-500/50 focus:border-red-500'
                 : 'border-gray-200 dark:border-repae-gray-700 focus:ring-emerald-500/50 focus:border-emerald-500'
             ]"
           />
-          <p v-if="errors.site_web" class="mt-1 text-sm text-red-500">{{ errors.site_web }}</p>
+          <p v-if="errors.websiteUrl" class="mt-1 text-sm text-red-500">{{ errors.websiteUrl }}</p>
         </div>
       </div>
 
@@ -493,17 +476,17 @@ const submit = async () => {
           </label>
           <input
             id="password_confirm"
-            v-model="formData.password_confirm"
+            v-model="formData.passwordConfirm"
             type="password"
             placeholder="Retapez votre mot de passe"
             :class="[
               'w-full px-4 py-3 rounded-xl border bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white placeholder-repae-gray-400 transition-colors',
-              errors.password_confirm
+              errors.passwordConfirm
                 ? 'border-red-500 focus:ring-red-500/50 focus:border-red-500'
                 : 'border-gray-200 dark:border-repae-gray-700 focus:ring-emerald-500/50 focus:border-emerald-500'
             ]"
           />
-          <p v-if="errors.password_confirm" class="mt-1 text-sm text-red-500">{{ errors.password_confirm }}</p>
+          <p v-if="errors.passwordConfirm" class="mt-1 text-sm text-red-500">{{ errors.passwordConfirm }}</p>
         </div>
 
         <!-- CGU -->
@@ -511,28 +494,28 @@ const submit = async () => {
           <label
             :class="[
               'flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all',
-              formData.accept_cgu
+              formData.acceptTerms
                 ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10'
-                : errors.accept_cgu
+                : errors.acceptTerms
                   ? 'border-red-500'
                   : 'border-gray-200 dark:border-repae-gray-700 hover:border-emerald-300 dark:hover:border-emerald-700'
             ]"
           >
             <input
-              v-model="formData.accept_cgu"
+              v-model="formData.acceptTerms"
               type="checkbox"
               class="sr-only"
             />
             <div
               :class="[
                 'w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0 mt-0.5 transition-colors',
-                formData.accept_cgu
+                formData.acceptTerms
                   ? 'border-emerald-500 bg-emerald-500'
                   : 'border-gray-300 dark:border-repae-gray-600'
               ]"
             >
               <font-awesome-icon
-                v-if="formData.accept_cgu"
+                v-if="formData.acceptTerms"
                 icon="fa-solid fa-check"
                 class="text-white text-xs"
               />
@@ -549,7 +532,7 @@ const submit = async () => {
               du REPAE. <span class="text-red-500">*</span>
             </span>
           </label>
-          <p v-if="errors.accept_cgu" class="mt-1 text-sm text-red-500">{{ errors.accept_cgu }}</p>
+          <p v-if="errors.acceptTerms" class="mt-1 text-sm text-red-500">{{ errors.acceptTerms }}</p>
         </div>
       </div>
 

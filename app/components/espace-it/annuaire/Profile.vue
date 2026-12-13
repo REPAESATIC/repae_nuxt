@@ -1,23 +1,22 @@
 <script setup lang="ts">
-import type { UserProfile } from '~/data/espace-it/user-profile'
-import type { Experience } from '~/data/espace-it/experiences'
-import type { Formation } from '~/data/espace-it/formations'
-import type { Competence } from '~/data/espace-it/competences'
-import type { ProjetPortfolio } from '~/data/espace-it/portfolio'
+import type { AlumniItem, WorkExperienceItem, EducationItem, ProjectItem } from '~/composables/useIdentityApi'
+import { getCurrentJob } from '~/utils/profile'
 
 const props = defineProps<{
-  profile: UserProfile
-  experiences: Experience[]
-  formations: Formation[]
-  competences: Competence[]
-  portfolio: ProjetPortfolio[]
+  alumni: AlumniItem
+  experiences: WorkExperienceItem[]
+  educations: EducationItem[]
+  projects: ProjectItem[]
 }>()
+
+const skills = computed(() => props.alumni.skills ?? [])
+const currentJob = computed(() => getCurrentJob(props.experiences))
 </script>
 
 <template>
   <div class="space-y-6">
     <!-- Profile Header -->
-    <EspaceItProfilProfileHeader :profile="profile" :editable="false" />
+    <EspaceItProfilProfileHeader :alumni="alumni" :current-job="currentJob" :editable="false" />
 
     <!-- Content Grid -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -25,14 +24,14 @@ const props = defineProps<{
       <div class="lg:col-span-2 space-y-6">
         <!-- À propos -->
         <EspaceItProfilProfileAbout
-          v-if="profile.biographie"
-          :biographie="profile.biographie"
+          v-if="alumni.bio"
+          :bio="alumni.bio"
         />
 
         <!-- Formations -->
         <EspaceItProfilProfileFormation
-          v-if="formations.length > 0"
-          :formations="formations"
+          v-if="educations.length > 0"
+          :educations="educations"
         />
 
         <!-- Expériences professionnelles -->
@@ -43,13 +42,13 @@ const props = defineProps<{
 
         <!-- Portfolio -->
         <EspaceItProfilProfilePortfolio
-          v-if="portfolio.length > 0"
-          :projets="portfolio"
+          v-if="projects.length > 0"
+          :projects="projects"
         />
 
         <!-- Message si aucun contenu détaillé -->
         <div
-          v-if="!profile.biographie && formations.length === 0 && experiences.length === 0 && portfolio.length === 0"
+          v-if="!alumni.bio && educations.length === 0 && experiences.length === 0 && projects.length === 0"
           class="bg-white dark:bg-repae-gray-800 rounded-2xl p-8 border border-gray-200 dark:border-repae-gray-700 text-center"
         >
           <font-awesome-icon icon="fa-solid fa-info-circle" class="text-2xl text-repae-gray-300 dark:text-repae-gray-600 mb-3" />
@@ -62,12 +61,12 @@ const props = defineProps<{
       <!-- Sidebar -->
       <div class="space-y-6">
         <!-- Contact Info -->
-        <EspaceItProfilProfileContact :profile="profile" />
+        <EspaceItProfilProfileContact :alumni="alumni" />
 
         <!-- Compétences -->
         <EspaceItProfilProfileCompetences
-          v-if="competences.length > 0"
-          :competences="competences"
+          v-if="skills.length > 0"
+          :skills="skills"
         />
       </div>
     </div>

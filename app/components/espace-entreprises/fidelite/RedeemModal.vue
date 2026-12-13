@@ -1,30 +1,30 @@
 <script setup lang="ts">
-import type { Avantage } from '~/data/espace-entreprises/avantages-fidelite'
-import { categoriesConfig } from '~/data/espace-entreprises/avantages-fidelite'
+import type { LoyaltyReward } from '~/types/loyalty'
+import { formatRewardDuration, loyaltyRewardCategoryConfig } from '~/utils/loyalty-labels'
 
 const props = defineProps<{
-  avantage: Avantage | null
-  pointsActuels: number
+  reward: LoyaltyReward | null
+  pointsBalance: number
   isOpen: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'close'): void
-  (e: 'confirm', avantage: Avantage): void
+  (e: 'confirm', reward: LoyaltyReward): void
 }>()
 
 const isProcessing = ref(false)
 
-const categorieConfig = computed(() =>
-  props.avantage ? categoriesConfig[props.avantage.categorie] : null
+const categoryDisplay = computed(() =>
+  props.reward ? loyaltyRewardCategoryConfig[props.reward.category] : null
 )
 
-const pointsRestants = computed(() =>
-  props.avantage ? props.pointsActuels - props.avantage.cout_points : props.pointsActuels
+const remainingPoints = computed(() =>
+  props.reward ? props.pointsBalance - props.reward.pointsCost : props.pointsBalance
 )
 
 const handleConfirm = async () => {
-  if (!props.avantage) return
+  if (!props.reward) return
 
   isProcessing.value = true
 
@@ -32,7 +32,7 @@ const handleConfirm = async () => {
   await new Promise(resolve => setTimeout(resolve, 1000))
 
   isProcessing.value = false
-  emit('confirm', props.avantage)
+  emit('confirm', props.reward)
 }
 
 // Close on escape key
@@ -55,7 +55,7 @@ onUnmounted(() => {
   <Teleport to="body">
     <Transition name="modal">
       <div
-        v-if="isOpen && avantage"
+        v-if="isOpen && reward"
         class="fixed inset-0 z-50 flex items-center justify-center p-4"
       >
         <!-- Backdrop -->
@@ -72,10 +72,10 @@ onUnmounted(() => {
               <div
                 :class="[
                   'w-14 h-14 rounded-xl flex items-center justify-center',
-                  categorieConfig?.bgColor
+                  categoryDisplay?.bgColor
                 ]"
               >
-                <font-awesome-icon :icon="avantage.icone" :class="['text-2xl', categorieConfig?.color]" />
+                <font-awesome-icon :icon="reward.icon" :class="['text-2xl', categoryDisplay?.color]" />
               </div>
               <button
                 type="button"
@@ -90,10 +90,10 @@ onUnmounted(() => {
           <!-- Content -->
           <div class="p-6">
             <h3 class="text-xl font-bold font-brand text-repae-gray-900 dark:text-white mb-2">
-              {{ avantage.titre }}
+              {{ reward.title }}
             </h3>
             <p class="text-repae-gray-600 dark:text-repae-gray-400 mb-6">
-              {{ avantage.description_longue }}
+              {{ reward.description }}
             </p>
 
             <!-- Points summary -->
@@ -103,33 +103,33 @@ onUnmounted(() => {
                   Votre solde actuel
                 </span>
                 <span class="font-semibold text-repae-gray-900 dark:text-white">
-                  {{ pointsActuels }} pts
+                  {{ pointsBalance }} pts
                 </span>
               </div>
               <div class="flex items-center justify-between mb-3">
                 <span class="text-sm text-repae-gray-500 dark:text-repae-gray-400">
-                  Cout de l'avantage
+                  Coût de l'avantage
                 </span>
                 <span class="font-semibold text-red-500">
-                  -{{ avantage.cout_points }} pts
+                  -{{ reward.pointsCost }} pts
                 </span>
               </div>
               <div class="border-t border-gray-200 dark:border-repae-gray-700 pt-3">
                 <div class="flex items-center justify-between">
                   <span class="text-sm font-medium text-repae-gray-700 dark:text-repae-gray-300">
-                    Solde apres utilisation
+                    Solde après utilisation
                   </span>
                   <span class="font-bold text-lg text-emerald-600 dark:text-emerald-400">
-                    {{ pointsRestants }} pts
+                    {{ remainingPoints }} pts
                   </span>
                 </div>
               </div>
             </div>
 
             <!-- Duration info -->
-            <div v-if="avantage.duree" class="flex items-center gap-2 text-sm text-repae-gray-500 dark:text-repae-gray-400 mb-6">
+            <div v-if="reward.durationDays" class="flex items-center gap-2 text-sm text-repae-gray-500 dark:text-repae-gray-400 mb-6">
               <font-awesome-icon icon="fa-solid fa-clock" />
-              Valable pendant {{ avantage.duree }}
+              Valable pendant {{ formatRewardDuration(reward.durationDays) }}
             </div>
           </div>
 

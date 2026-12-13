@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import type { UserProfile } from '@/data/espace-it/user-profile'
-import type { CountryItem } from '@/composables/useIdentityApi'
+import type { AlumniItem, CountryItem } from '@/composables/useIdentityApi'
 
 const props = defineProps<{
-  profile: UserProfile
+  alumni: AlumniItem
 }>()
 
 const emit = defineEmits<{
@@ -19,12 +18,13 @@ const errorMessage = ref<string | null>(null)
 
 const countriesList = ref<{ id: string; name: string }[]>([])
 
+// Champs nommés comme `UpdateAlumniPayload`
 const form = reactive({
-  telephone: '',
+  phoneNumber: '',
   countryId: '',
-  ville: '',
-  adresse: '',
-  site_web: '',
+  city: '',
+  address: '',
+  portfolioUrl: '',
 })
 
 // Email en lecture seule : géré par le compte utilisateur, pas par le profil alumni
@@ -35,21 +35,22 @@ const loadData = async () => {
   errorMessage.value = null
 
   try {
-    const [alumni, countriesResult] = await Promise.all([
+    const [me, countriesResult] = await Promise.all([
       fetchMyAlumni(),
       fetchCountries({ limit: 200 }).catch(() => ({ data: [] as CountryItem[] })),
     ])
 
     countriesList.value = countriesResult.data.map((c) => ({ id: c.id, name: c.name }))
 
-    email.value = alumni.email || props.profile.email || ''
-    form.telephone = alumni.phoneNumber || ''
-    form.ville = alumni.city || ''
-    form.adresse = alumni.address || ''
-    form.site_web = alumni.portfolioUrl || ''
+    email.value = me.email || props.alumni.email || ''
+    form.phoneNumber = me.phoneNumber || ''
+    form.city = me.city || ''
+    form.address = me.address || ''
+    form.portfolioUrl = me.portfolioUrl || ''
 
-    if (alumni.country) {
-      form.countryId = countriesList.value.find((c) => c.name === alumni.country)?.id || ''
+    // `AlumniDto` n'expose que le nom du pays : on retrouve son id dans la liste
+    if (me.country) {
+      form.countryId = countriesList.value.find((c) => c.name === me.country)?.id || ''
     }
   } catch (e: any) {
     console.error('Erreur chargement des coordonnées:', e)
@@ -67,10 +68,10 @@ const handleSubmit = async () => {
 
   try {
     await updateMyAlumni({
-      phoneNumber: form.telephone || undefined,
-      city: form.ville || undefined,
-      address: form.adresse || undefined,
-      portfolioUrl: form.site_web || undefined,
+      phoneNumber: form.phoneNumber || undefined,
+      city: form.city || undefined,
+      address: form.address || undefined,
+      portfolioUrl: form.portfolioUrl || undefined,
       countryId: form.countryId || undefined,
     })
 
@@ -79,8 +80,9 @@ const handleSubmit = async () => {
   } catch (e: any) {
     console.error('Erreur sauvegarde des coordonnées:', e)
     const msg = e?.data?.message
-    errorMessage.value = Array.isArray(msg) ? msg[0] : (msg || 'Erreur lors de la sauvegarde.')
-    toast.error(errorMessage.value)
+    const message: string = Array.isArray(msg) ? msg[0] : (msg || 'Erreur lors de la sauvegarde.')
+    errorMessage.value = message
+    toast.error(message)
   } finally {
     isSubmitting.value = false
   }
@@ -133,7 +135,7 @@ const labelClass =
         <label for="contact-telephone" :class="labelClass">Téléphone</label>
         <input
           id="contact-telephone"
-          v-model="form.telephone"
+          v-model="form.phoneNumber"
           type="tel"
           placeholder="+225 07 00 00 00 00"
           :class="inputClass"
@@ -155,7 +157,7 @@ const labelClass =
           <label for="contact-ville" :class="labelClass">Ville</label>
           <input
             id="contact-ville"
-            v-model="form.ville"
+            v-model="form.city"
             type="text"
             placeholder="Abidjan"
             :class="inputClass"
@@ -168,7 +170,7 @@ const labelClass =
         <label for="contact-adresse" :class="labelClass">Adresse</label>
         <input
           id="contact-adresse"
-          v-model="form.adresse"
+          v-model="form.address"
           type="text"
           placeholder="Cocody, Riviera 3"
           :class="inputClass"
@@ -180,7 +182,7 @@ const labelClass =
         <label for="contact-site-web" :class="labelClass">Site web / Portfolio</label>
         <input
           id="contact-site-web"
-          v-model="form.site_web"
+          v-model="form.portfolioUrl"
           type="url"
           placeholder="https://mon-portfolio.ci"
           :class="inputClass"

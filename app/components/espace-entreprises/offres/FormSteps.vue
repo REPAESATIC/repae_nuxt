@@ -7,7 +7,7 @@ defineProps<{
 const steps = [
   { id: 1, label: 'Poste', icon: 'fa-solid fa-briefcase' },
   { id: 2, label: 'Conditions', icon: 'fa-solid fa-sliders-h' },
-  { id: 3, label: 'Competences', icon: 'fa-solid fa-code' }
+  { id: 3, label: 'Compétences', icon: 'fa-solid fa-code' }
 ]
 </script>
 
@@ -17,7 +17,7 @@ const steps = [
     <div class="sm:hidden mb-6">
       <div class="flex items-center justify-between mb-2">
         <span class="text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300">
-          Etape {{ currentStep }} sur {{ totalSteps }}
+          Étape {{ currentStep }} sur {{ totalSteps }}
         </span>
         <span class="text-sm text-repae-gray-500 dark:text-repae-gray-400">
           {{ steps[currentStep - 1]?.label }}

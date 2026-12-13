@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { UserRole, UserStatus } from '~/composables/useIdentityApi'
+
 definePageMeta({
   layout: 'admin',
 })
@@ -14,8 +16,8 @@ const showPassword = ref(false)
 const form = reactive({
   email: '',
   password: '',
-  role: 'ALUMNI' as 'ADMIN' | 'ALUMNI' | 'STUDENT',
-  status: 'ACTIVE' as 'PENDING' | 'ACTIVE' | 'BANNED',
+  role: 'ALUMNI' as UserRole,
+  status: 'ACTIVE' as UserStatus,
 })
 
 const roleOptions = [

@@ -1,26 +1,32 @@
 <script setup lang="ts">
-import { monthlyStats } from '@/data/espace-entreprises/recent-candidatures'
+import { monthlyRecruitmentStats } from '~/data/jobs/recruitment-stats'
+
+const stats = monthlyRecruitmentStats
+
+// Libellé court du mois ('2024-01' → 'janv.')
+const formatMonth = (month: string) =>
+  new Date(`${month}-01T00:00:00Z`).toLocaleDateString('fr-FR', { month: 'short', timeZone: 'UTC' })
 
 // Calculate max value for scaling
-const maxCandidatures = computed(() =>
-  Math.max(...monthlyStats.map(s => s.candidatures))
+const maxApplications = computed(() =>
+  Math.max(1, ...stats.map(s => s.applicationCount))
 )
 
 // Calculate bar height percentage
 const getBarHeight = (value: number) => {
-  return (value / maxCandidatures.value) * 100
+  return (value / maxApplications.value) * 100
 }
 
 // Total candidatures
-const totalCandidatures = computed(() =>
-  monthlyStats.reduce((sum, s) => sum + s.candidatures, 0)
+const totalApplications = computed(() =>
+  stats.reduce((sum, s) => sum + s.applicationCount, 0)
 )
 
 // Trend vs previous period
 const trend = computed(() => {
-  const current = monthlyStats[monthlyStats.length - 1].candidatures
-  const previous = monthlyStats[monthlyStats.length - 2].candidatures
-  const diff = ((current - previous) / previous) * 100
+  const current = stats[stats.length - 1]?.applicationCount ?? 0
+  const previous = stats[stats.length - 2]?.applicationCount ?? 0
+  const diff = previous ? ((current - previous) / previous) * 100 : 0
   return {
     value: Math.abs(Math.round(diff)),
     isUp: diff > 0
@@ -34,15 +40,15 @@ const trend = computed(() => {
     <div class="flex items-center justify-between mb-6">
       <div>
         <h3 class="font-semibold font-brand text-repae-gray-900 dark:text-white">
-          Activite de recrutement
+          Activité de recrutement
         </h3>
         <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400 mt-1">
-          Evolution sur 6 mois
+          Évolution sur 6 mois
         </p>
       </div>
       <div class="text-right">
         <p class="text-2xl font-bold font-brand text-repae-gray-900 dark:text-white">
-          {{ totalCandidatures }}
+          {{ totalApplications }}
         </p>
         <div class="flex items-center gap-1 justify-end">
           <font-awesome-icon
@@ -66,8 +72,8 @@ const trend = computed(() => {
     <!-- Chart -->
     <div class="flex items-end justify-between gap-2 h-32">
       <div
-        v-for="(stat, index) in monthlyStats"
-        :key="stat.mois"
+        v-for="(stat, index) in stats"
+        :key="stat.month"
         class="flex-1 flex flex-col items-center gap-2"
       >
         <!-- Bar -->
@@ -75,24 +81,24 @@ const trend = computed(() => {
           <div
             :class="[
               'w-full max-w-8 rounded-t-lg transition-all duration-500',
-              index === monthlyStats.length - 1
+              index === stats.length - 1
                 ? 'bg-gradient-to-t from-emerald-500 to-teal-400'
                 : 'bg-gray-200 dark:bg-repae-gray-700 hover:bg-emerald-200 dark:hover:bg-emerald-500/30'
             ]"
-            :style="{ height: `${getBarHeight(stat.candidatures)}%` }"
-            :title="`${stat.candidatures} candidatures`"
+            :style="{ height: `${getBarHeight(stat.applicationCount)}%` }"
+            :title="`${stat.applicationCount} candidatures`"
           />
         </div>
         <!-- Label -->
         <span
           :class="[
             'text-xs font-brand',
-            index === monthlyStats.length - 1
+            index === stats.length - 1
               ? 'text-emerald-600 dark:text-emerald-400 font-medium'
               : 'text-repae-gray-400 dark:text-repae-gray-500'
           ]"
         >
-          {{ stat.mois }}
+          {{ formatMonth(stat.month) }}
         </span>
       </div>
     </div>

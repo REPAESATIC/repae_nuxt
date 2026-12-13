@@ -1,33 +1,42 @@
 <script setup lang="ts">
-import type { StatutStage, NiveauEtudes } from '~/data/espace-entreprises/offres-stages'
-import { statutStageConfig, niveauEtudesConfig, dureesOptions, stagesStats } from '~/data/espace-entreprises/offres-stages'
+import type { EducationLevel, JobOfferStats, JobOfferStatus } from '~/types/job'
+import { educationLevelConfig, internshipDurationOptions } from '~/utils/job-labels'
 
 const props = defineProps<{
-  selectedStatut: StatutStage | 'all'
-  selectedDuree: number | 'all'
-  selectedNiveau: NiveauEtudes | 'all'
+  stats: JobOfferStats
+  selectedStatus: JobOfferStatus | 'all'
+  selectedDuration: number | 'all'
+  selectedEducationLevel: EducationLevel | 'all'
   searchQuery: string
 }>()
 
 const emit = defineEmits<{
-  (e: 'update:selectedStatut', value: StatutStage | 'all'): void
-  (e: 'update:selectedDuree', value: number | 'all'): void
-  (e: 'update:selectedNiveau', value: NiveauEtudes | 'all'): void
+  (e: 'update:selectedStatus', value: JobOfferStatus | 'all'): void
+  (e: 'update:selectedDuration', value: number | 'all'): void
+  (e: 'update:selectedEducationLevel', value: EducationLevel | 'all'): void
   (e: 'update:searchQuery', value: string): void
   (e: 'reset'): void
 }>()
 
-// Status tabs
-const statusTabs = computed(() => [
-  { value: 'all', label: 'Tous', count: stagesStats.total },
-  { value: 'publiee', label: 'Publies', count: stagesStats.publiees },
-  { value: 'brouillon', label: 'Brouillons', count: stagesStats.brouillons },
-  { value: 'pourvue', label: 'Pourvus', count: stagesStats.pourvues },
-  { value: 'expiree', label: 'Expires', count: stagesStats.expirees }
+// Status tabs (libellés au pluriel, indexés par statut)
+const statusTabLabels: Partial<Record<JobOfferStatus, string>> = {
+  PUBLISHED: 'Publiés',
+  DRAFT: 'Brouillons',
+  FILLED: 'Pourvus',
+  EXPIRED: 'Expirés'
+}
+
+const statusTabs = computed<{ value: JobOfferStatus | 'all'; label: string; count: number }[]>(() => [
+  { value: 'all', label: 'Tous', count: props.stats.total },
+  ...(Object.keys(statusTabLabels) as JobOfferStatus[]).map(status => ({
+    value: status,
+    label: statusTabLabels[status] ?? status,
+    count: props.stats.byStatus[status]
+  }))
 ])
 
 const hasActiveFilters = computed(() => {
-  return props.selectedDuree !== 'all' || props.selectedNiveau !== 'all' || props.searchQuery !== ''
+  return props.selectedDuration !== 'all' || props.selectedEducationLevel !== 'all' || props.searchQuery !== ''
 })
 </script>
 
@@ -41,17 +50,17 @@ const hasActiveFilters = computed(() => {
         type="button"
         :class="[
           'px-4 py-2 rounded-lg text-sm font-medium font-brand whitespace-nowrap transition-colors cursor-pointer',
-          selectedStatut === tab.value
+          selectedStatus === tab.value
             ? 'bg-purple-100 dark:bg-purple-500/20 text-purple-600 dark:text-purple-400'
             : 'text-repae-gray-500 dark:text-repae-gray-400 hover:bg-gray-100 dark:hover:bg-repae-gray-700'
         ]"
-        @click="emit('update:selectedStatut', tab.value as StatutStage | 'all')"
+        @click="emit('update:selectedStatus', tab.value)"
       >
         {{ tab.label }}
         <span
           :class="[
             'ml-1.5 px-1.5 py-0.5 rounded-full text-xs',
-            selectedStatut === tab.value
+            selectedStatus === tab.value
               ? 'bg-purple-500 text-white'
               : 'bg-gray-200 dark:bg-repae-gray-700 text-repae-gray-600 dark:text-repae-gray-400'
           ]"
@@ -63,15 +72,15 @@ const hasActiveFilters = computed(() => {
 
     <!-- Filters row -->
     <div class="flex flex-col md:flex-row md:items-center gap-4">
-      <!-- Duree filter -->
+      <!-- Durée filter -->
       <div class="md:w-40">
         <select
-          :value="selectedDuree"
+          :value="selectedDuration"
           class="w-full px-3 py-2 bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 rounded-lg text-sm text-repae-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 cursor-pointer"
-          @change="emit('update:selectedDuree', ($event.target as HTMLSelectElement).value === 'all' ? 'all' : Number(($event.target as HTMLSelectElement).value))"
+          @change="emit('update:selectedDuration', ($event.target as HTMLSelectElement).value === 'all' ? 'all' : Number(($event.target as HTMLSelectElement).value))"
         >
-          <option value="all">Toutes durees</option>
-          <option v-for="duree in dureesOptions" :key="duree.value" :value="duree.value">
+          <option value="all">Toutes durées</option>
+          <option v-for="duree in internshipDurationOptions" :key="duree.value" :value="duree.value">
             {{ duree.label }}
           </option>
         </select>
@@ -80,12 +89,12 @@ const hasActiveFilters = computed(() => {
       <!-- Niveau filter -->
       <div class="md:w-48">
         <select
-          :value="selectedNiveau"
+          :value="selectedEducationLevel"
           class="w-full px-3 py-2 bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 rounded-lg text-sm text-repae-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 cursor-pointer"
-          @change="emit('update:selectedNiveau', ($event.target as HTMLSelectElement).value as NiveauEtudes | 'all')"
+          @change="emit('update:selectedEducationLevel', ($event.target as HTMLSelectElement).value as EducationLevel | 'all')"
         >
           <option value="all">Tous niveaux</option>
-          <option v-for="(config, key) in niveauEtudesConfig" :key="key" :value="key">
+          <option v-for="(config, key) in educationLevelConfig" :key="key" :value="key">
             {{ config.label }}
           </option>
         </select>
@@ -114,7 +123,7 @@ const hasActiveFilters = computed(() => {
         @click="emit('reset')"
       >
         <font-awesome-icon icon="fa-solid fa-times" />
-        Reinitialiser
+        Réinitialiser
       </button>
     </div>
   </div>

@@ -1,33 +1,5 @@
-// Données mock de l'utilisateur connecté (IT authentifié - Côte d'Ivoire - ESATIC)
-export interface CurrentUser {
-  id: string
-  prenom: string
-  nom: string
-  email: string
-  photo_url: string
-  poste_actuel: string
-  entreprise_actuelle: string
-  promotion: number
-  pays: string
-  ville: string
-  disponibilite: 'disponible' | 'en_poste' | 'ouvert_opportunites'
-  linkedin_url?: string
-}
-
-export const currentUser: CurrentUser = {
-  id: '1',
-  prenom: 'Kouame',
-  nom: 'Yao',
-  email: 'kouame.yao@email.ci',
-  photo_url: 'https://i.pravatar.cc/150?u=kouame',
-  poste_actuel: 'Développeur Full Stack Senior',
-  entreprise_actuelle: 'MTN Côte d\'Ivoire',
-  promotion: 2018,
-  pays: 'Côte d\'Ivoire',
-  ville: 'Abidjan',
-  disponibilite: 'ouvert_opportunites',
-  linkedin_url: 'https://linkedin.com/in/kouameyao'
-}
+// Navigation de l'Espace IT.
+// L'utilisateur connecté vient de l'API : `useItUser().alumni` (AlumniItem), plus de mock ici.
 
 // Navigation items pour l'Espace IT
 export interface NavItem {

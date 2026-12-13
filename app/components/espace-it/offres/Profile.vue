@@ -1,32 +1,27 @@
 <script setup lang="ts">
-import type { Offre } from '~/data/espace-it/offres'
-import {
-  contratConfig,
-  experienceConfig,
-  remoteConfig,
-  formatSalaire,
-  getTempsDepuisPublication
-} from '~/data/espace-it/offres'
+import type { JobOffer } from '~/types/job'
+import { contractTypeConfig } from '~/utils/labels'
+import { experienceLevelConfig, workModeConfig, formatSalary, timeAgo } from '~/utils/job-labels'
 
 const props = defineProps<{
-  offre: Offre
+  offre: JobOffer
 }>()
 
 const emit = defineEmits<{
   (e: 'postuler'): void
 }>()
 
-const contrat = computed(() => contratConfig[props.offre.type_contrat])
-const experience = computed(() => experienceConfig[props.offre.niveau_experience])
-const remote = computed(() => remoteConfig[props.offre.mode_remote])
-const salaire = computed(() => formatSalaire(props.offre))
-const tempsPublication = computed(() => getTempsDepuisPublication(props.offre.date_publication))
+const contrat = computed(() => contractTypeConfig[props.offre.contractType])
+const experience = computed(() => props.offre.experienceLevel ? experienceLevelConfig[props.offre.experienceLevel] : null)
+const remote = computed(() => workModeConfig[props.offre.workMode])
+const salaire = computed(() => formatSalary(props.offre) ?? 'Non communiqué')
+const tempsPublication = computed(() => timeAgo(props.offre.publishedAt ?? props.offre.createdAt))
 
 // Check if offer is expired
 const isExpired = computed(() => {
-  const now = new Date()
-  const expiration = new Date(props.offre.date_expiration)
-  return now > expiration
+  if (props.offre.status === 'EXPIRED') return true
+  if (!props.offre.applicationDeadline) return false
+  return new Date() > new Date(props.offre.applicationDeadline)
 })
 
 // Format date
@@ -54,8 +49,8 @@ const formatDate = (dateStr: string) => {
             <!-- Logo entreprise -->
             <div class="w-20 h-20 rounded-2xl overflow-hidden border-4 border-white dark:border-repae-gray-800 shadow-lg bg-white dark:bg-repae-gray-700 flex-shrink-0">
               <img
-                :src="offre.entreprise.logo_url"
-                :alt="offre.entreprise.nom"
+                :src="offre.company.logoUrl ?? undefined"
+                :alt="offre.company.name"
                 class="w-full h-full object-cover"
               />
             </div>
@@ -79,13 +74,13 @@ const formatDate = (dateStr: string) => {
                 </span>
               </div>
               <h1 class="text-2xl font-bold font-brand text-repae-gray-900 dark:text-white">
-                {{ offre.titre }}
+                {{ offre.title }}
               </h1>
               <NuxtLink
-                :to="`/espace-it/entreprises/${offre.entreprise.id}`"
+                :to="`/espace-it/entreprises/${offre.companyId}`"
                 class="text-repae-blue-500 hover:text-repae-blue-600 dark:text-repae-blue-400 dark:hover:text-repae-blue-300 font-medium font-brand transition-colors"
               >
-                {{ offre.entreprise.nom }}
+                {{ offre.company.name }}
               </NuxtLink>
             </div>
           </div>
@@ -94,17 +89,17 @@ const formatDate = (dateStr: string) => {
           <div class="mt-6 flex flex-wrap gap-4 text-sm text-repae-gray-600 dark:text-repae-gray-400">
             <div class="flex items-center gap-2">
               <font-awesome-icon icon="fa-solid fa-location-dot" class="text-repae-gray-400" />
-              <span>{{ offre.entreprise.ville }}, {{ offre.entreprise.pays }}</span>
+              <span>{{ offre.city }}, {{ offre.country }}</span>
             </div>
-            <div class="flex items-center gap-2">
+            <div v-if="experience" class="flex items-center gap-2">
               <font-awesome-icon icon="fa-solid fa-chart-line" class="text-repae-gray-400" />
-              <span>{{ experience.label }} ({{ experience.annees }})</span>
+              <span>{{ experience.label }} ({{ experience.years }})</span>
             </div>
             <div class="flex items-center gap-2">
               <font-awesome-icon :icon="remote.icon" class="text-repae-gray-400" />
               <span>{{ remote.label }}</span>
             </div>
-            <div v-if="offre.salaire_min || offre.salaire_max" class="flex items-center gap-2">
+            <div v-if="offre.salaryMin || offre.salaryMax" class="flex items-center gap-2">
               <font-awesome-icon icon="fa-solid fa-money-bill-wave" class="text-repae-gray-400" />
               <span>{{ salaire }}</span>
             </div>
@@ -120,20 +115,20 @@ const formatDate = (dateStr: string) => {
         </h2>
         <div class="prose prose-sm dark:prose-invert max-w-none">
           <p class="text-repae-gray-600 dark:text-repae-gray-300 whitespace-pre-line">
-            {{ offre.description_complete }}
+            {{ offre.description }}
           </p>
         </div>
       </div>
 
       <!-- Responsabilités -->
-      <div class="bg-white dark:bg-repae-gray-800 rounded-2xl border border-gray-200 dark:border-repae-gray-700 p-6">
+      <div v-if="offre.responsibilities.length" class="bg-white dark:bg-repae-gray-800 rounded-2xl border border-gray-200 dark:border-repae-gray-700 p-6">
         <h2 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white mb-4 flex items-center gap-2">
           <font-awesome-icon icon="fa-solid fa-list-check" class="text-repae-blue-500" />
           Responsabilités
         </h2>
         <ul class="space-y-3">
           <li
-            v-for="(resp, index) in offre.responsabilites"
+            v-for="(resp, index) in offre.responsibilities"
             :key="index"
             class="flex items-start gap-3 text-repae-gray-600 dark:text-repae-gray-300"
           >
@@ -160,41 +155,41 @@ const formatDate = (dateStr: string) => {
           </h3>
           <div class="flex flex-wrap gap-2">
             <span
-              v-for="(comp, index) in offre.competences_requises"
-              :key="index"
+              v-for="comp in offre.requiredSkills"
+              :key="comp.id"
               class="px-3 py-1.5 bg-repae-blue-50 dark:bg-repae-blue-500/10 text-repae-blue-600 dark:text-repae-blue-400 rounded-lg text-sm font-brand"
             >
-              {{ comp }}
+              {{ comp.name }}
             </span>
           </div>
         </div>
 
         <!-- Souhaitées -->
-        <div v-if="offre.competences_souhaitees?.length">
+        <div v-if="offre.preferredSkills?.length">
           <h3 class="text-sm font-medium font-brand text-repae-gray-700 dark:text-repae-gray-300 mb-3">
             Souhaitées (bonus)
           </h3>
           <div class="flex flex-wrap gap-2">
             <span
-              v-for="(comp, index) in offre.competences_souhaitees"
-              :key="index"
+              v-for="comp in offre.preferredSkills"
+              :key="comp.id"
               class="px-3 py-1.5 bg-gray-100 dark:bg-repae-gray-700 text-repae-gray-600 dark:text-repae-gray-400 rounded-lg text-sm font-brand"
             >
-              {{ comp }}
+              {{ comp.name }}
             </span>
           </div>
         </div>
       </div>
 
       <!-- Avantages -->
-      <div v-if="offre.avantages?.length" class="bg-white dark:bg-repae-gray-800 rounded-2xl border border-gray-200 dark:border-repae-gray-700 p-6">
+      <div v-if="offre.benefits?.length" class="bg-white dark:bg-repae-gray-800 rounded-2xl border border-gray-200 dark:border-repae-gray-700 p-6">
         <h2 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white mb-4 flex items-center gap-2">
           <font-awesome-icon icon="fa-solid fa-gift" class="text-repae-blue-500" />
           Avantages
         </h2>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div
-            v-for="(avantage, index) in offre.avantages"
+            v-for="(avantage, index) in offre.benefits"
             :key="index"
             class="flex items-center gap-3 p-3 bg-green-50 dark:bg-green-500/10 rounded-xl"
           >
@@ -234,7 +229,7 @@ const formatDate = (dateStr: string) => {
           <div class="flex items-center justify-between py-3 border-b border-gray-100 dark:border-repae-gray-700">
             <span class="text-sm text-repae-gray-500 dark:text-repae-gray-400">Candidatures</span>
             <span class="font-semibold text-repae-gray-900 dark:text-white">
-              {{ offre.nombre_candidatures }}
+              {{ offre.applicationCount }}
             </span>
           </div>
           <div class="flex items-center justify-between py-3 border-b border-gray-100 dark:border-repae-gray-700">
@@ -243,10 +238,10 @@ const formatDate = (dateStr: string) => {
               {{ tempsPublication }}
             </span>
           </div>
-          <div class="flex items-center justify-between py-3">
+          <div v-if="offre.applicationDeadline" class="flex items-center justify-between py-3">
             <span class="text-sm text-repae-gray-500 dark:text-repae-gray-400">Expire le</span>
             <span class="font-medium text-repae-gray-700 dark:text-repae-gray-300">
-              {{ formatDate(offre.date_expiration) }}
+              {{ formatDate(offre.applicationDeadline) }}
             </span>
           </div>
         </div>
@@ -264,30 +259,30 @@ const formatDate = (dateStr: string) => {
       </div>
 
       <!-- Publié par -->
-      <div class="bg-white dark:bg-repae-gray-800 rounded-2xl border border-gray-200 dark:border-repae-gray-700 p-6">
+      <div v-if="offre.author" class="bg-white dark:bg-repae-gray-800 rounded-2xl border border-gray-200 dark:border-repae-gray-700 p-6">
         <h3 class="text-sm font-medium font-brand text-repae-gray-500 dark:text-repae-gray-400 mb-4">
           Publiée par
         </h3>
         <div class="flex items-center gap-4">
           <img
-            :src="offre.publie_par.photo_url"
-            :alt="`${offre.publie_par.prenom} ${offre.publie_par.nom}`"
+            :src="offre.author.avatarUrl ?? undefined"
+            :alt="offre.author.fullName"
             class="w-12 h-12 rounded-full object-cover"
           />
           <div>
             <NuxtLink
-              :to="`/espace-it/annuaire/${offre.publie_par.id}`"
+              :to="`/espace-it/annuaire/${offre.author.id}`"
               class="font-medium font-brand text-repae-gray-900 dark:text-white hover:text-repae-blue-500 dark:hover:text-repae-blue-400 transition-colors"
             >
-              {{ offre.publie_par.prenom }} {{ offre.publie_par.nom }}
+              {{ offre.author.fullName }}
             </NuxtLink>
-            <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400">
-              {{ offre.publie_par.poste }}
+            <p v-if="offre.author.position" class="text-sm text-repae-gray-500 dark:text-repae-gray-400">
+              {{ offre.author.position }}
             </p>
           </div>
         </div>
         <NuxtLink
-          :to="`/espace-it/annuaire/${offre.publie_par.id}`"
+          :to="`/espace-it/annuaire/${offre.author.id}`"
           class="mt-4 w-full py-2.5 px-4 bg-gray-100 dark:bg-repae-gray-700 text-repae-gray-600 dark:text-repae-gray-300 hover:bg-gray-200 dark:hover:bg-repae-gray-600 font-medium font-brand rounded-xl transition-colors flex items-center justify-center gap-2"
         >
           <font-awesome-icon icon="fa-solid fa-user" />
@@ -302,21 +297,21 @@ const formatDate = (dateStr: string) => {
         </h3>
         <div class="flex items-center gap-4 mb-4">
           <img
-            :src="offre.entreprise.logo_url"
-            :alt="offre.entreprise.nom"
+            :src="offre.company.logoUrl ?? undefined"
+            :alt="offre.company.name"
             class="w-12 h-12 rounded-xl object-cover"
           />
           <div>
             <p class="font-medium font-brand text-repae-gray-900 dark:text-white">
-              {{ offre.entreprise.nom }}
+              {{ offre.company.name }}
             </p>
             <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400">
-              {{ offre.entreprise.ville }}, {{ offre.entreprise.pays }}
+              {{ offre.company.city || offre.city }}, {{ offre.company.country || offre.country }}
             </p>
           </div>
         </div>
         <NuxtLink
-          :to="`/espace-it/entreprises/${offre.entreprise.id}`"
+          :to="`/espace-it/entreprises/${offre.companyId}`"
           class="w-full py-2.5 px-4 bg-gray-100 dark:bg-repae-gray-700 text-repae-gray-600 dark:text-repae-gray-300 hover:bg-gray-200 dark:hover:bg-repae-gray-600 font-medium font-brand rounded-xl transition-colors flex items-center justify-center gap-2"
         >
           <font-awesome-icon icon="fa-solid fa-building" />

@@ -1,8 +1,17 @@
 <script setup lang="ts">
-import type { Candidature, StatutCandidature, TypeOffre } from '~/data/espace-entreprises/candidatures'
-import { candidaturesList, statutCandidatureConfig, candidaturesGlobalStats } from '~/data/espace-entreprises/candidatures'
-import { getOffreById } from '~/data/espace-entreprises/offres-emploi'
-import { getStageById } from '~/data/espace-entreprises/offres-stages'
+import type { Application, ApplicationStatus } from '~/types/job'
+import { computeApplicationStats, getCompanyApplications } from '~/data/jobs/applications'
+import { getJobOfferById } from '~/data/jobs/job-offers'
+import { currentCompany } from '~/data/espace-entreprises/current-entreprise'
+import {
+  RECRUITER_APPLICATION_STATUSES,
+  candidateFullName,
+  getJobOfferKind,
+  jobOfferKindConfig,
+  recruiterApplicationStatusConfig
+} from '~/utils/job-labels'
+
+type JobOfferKind = keyof typeof jobOfferKindConfig
 
 definePageMeta({
   layout: 'espace-entreprises',
@@ -13,57 +22,70 @@ useHead({
   title: 'Toutes les candidatures | REPAE'
 })
 
+const companyApplications = getCompanyApplications(currentCompany.id)
+
 // Filters
 const searchQuery = ref('')
-const selectedStatut = ref<StatutCandidature | 'all'>('all')
-const selectedType = ref<TypeOffre | 'all'>('all')
-const sortBy = ref<'date' | 'statut'>('date')
+const selectedStatus = ref<ApplicationStatus | 'all'>('all')
+const selectedKind = ref<JobOfferKind | 'all'>('all')
+const sortBy = ref<'date' | 'status'>('date')
 const sortOrder = ref<'asc' | 'desc'>('desc')
 
-// Get offre/stage title
-const getOffreTitle = (candidature: Candidature): string => {
-  if (candidature.type_offre === 'emploi') {
-    const offre = getOffreById(candidature.offre_id)
-    return offre?.titre || 'Offre inconnue'
-  } else {
-    const stage = getStageById(candidature.offre_id)
-    return stage?.titre || 'Stage inconnu'
-  }
+/** Libellés (pluriel) du filtre par type d'offre. */
+const kindFilterLabels: Record<JobOfferKind, string> = {
+  JOB: 'Offres d\'emploi',
+  INTERNSHIP: 'Stages'
+}
+
+const kindOptions = (Object.keys(jobOfferKindConfig) as JobOfferKind[]).map(value => ({
+  value,
+  label: kindFilterLabels[value]
+}))
+
+// Offre (ou stage) liée à la candidature
+const offerOf = (candidature: Application) =>
+  candidature.jobOffer ?? getJobOfferById(candidature.jobOfferId) ?? null
+
+const getOfferTitle = (candidature: Application): string =>
+  offerOf(candidature)?.title || 'Offre inconnue'
+
+const kindOf = (candidature: Application): JobOfferKind => {
+  const offer = offerOf(candidature)
+  return offer ? getJobOfferKind(offer) : 'JOB'
 }
 
 // Filtered and sorted candidatures
 const filteredCandidatures = computed(() => {
-  let result = [...candidaturesList]
+  let result = [...companyApplications]
 
   // Search filter
   if (searchQuery.value) {
     const query = searchQuery.value.toLowerCase()
     result = result.filter(c =>
-      c.alumni.prenom.toLowerCase().includes(query) ||
-      c.alumni.nom.toLowerCase().includes(query) ||
-      c.alumni.competences.some(comp => comp.toLowerCase().includes(query)) ||
-      getOffreTitle(c).toLowerCase().includes(query)
+      c.candidate.firstName.toLowerCase().includes(query) ||
+      c.candidate.lastName.toLowerCase().includes(query) ||
+      (c.candidate.skills ?? []).some(skill => skill.name.toLowerCase().includes(query)) ||
+      getOfferTitle(c).toLowerCase().includes(query)
     )
   }
 
-  // Statut filter
-  if (selectedStatut.value !== 'all') {
-    result = result.filter(c => c.statut === selectedStatut.value)
+  // Status filter
+  if (selectedStatus.value !== 'all') {
+    result = result.filter(c => c.status === selectedStatus.value)
   }
 
-  // Type filter
-  if (selectedType.value !== 'all') {
-    result = result.filter(c => c.type_offre === selectedType.value)
+  // Kind filter (emploi / stage)
+  if (selectedKind.value !== 'all') {
+    result = result.filter(c => kindOf(c) === selectedKind.value)
   }
 
   // Sort
   result.sort((a, b) => {
     let comparison = 0
     if (sortBy.value === 'date') {
-      comparison = new Date(a.date_candidature).getTime() - new Date(b.date_candidature).getTime()
+      comparison = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
     } else {
-      const statutOrder: StatutCandidature[] = ['nouvelle', 'vue', 'en_cours', 'acceptee', 'refusee']
-      comparison = statutOrder.indexOf(a.statut) - statutOrder.indexOf(b.statut)
+      comparison = RECRUITER_APPLICATION_STATUSES.indexOf(a.status) - RECRUITER_APPLICATION_STATUSES.indexOf(b.status)
     }
     return sortOrder.value === 'asc' ? comparison : -comparison
   })
@@ -72,13 +94,17 @@ const filteredCandidatures = computed(() => {
 })
 
 // Stats
-const stats = computed(() => ({
-  total: candidaturesList.length,
-  nouvelles: candidaturesList.filter(c => c.statut === 'nouvelle').length,
-  enCours: candidaturesList.filter(c => c.statut === 'en_cours').length,
-  acceptees: candidaturesList.filter(c => c.statut === 'acceptee').length,
-  refusees: candidaturesList.filter(c => c.statut === 'refusee').length
-}))
+const stats = computed(() => computeApplicationStats(companyApplications))
+
+const hasActiveFilters = computed(() =>
+  !!searchQuery.value || selectedStatus.value !== 'all' || selectedKind.value !== 'all'
+)
+
+const resetFilters = () => {
+  searchQuery.value = ''
+  selectedStatus.value = 'all'
+  selectedKind.value = 'all'
+}
 
 const toggleSortOrder = () => {
   sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc'
@@ -93,7 +119,7 @@ const toggleSortOrder = () => {
         Toutes les candidatures
       </h1>
       <p class="text-repae-gray-500 dark:text-repae-gray-400">
-        Gerez l'ensemble des candidatures recues pour vos offres d'emploi et de stage
+        Gérez l'ensemble des candidatures reçues pour vos offres d'emploi et de stage
       </p>
     </div>
 
@@ -117,7 +143,7 @@ const toggleSortOrder = () => {
             <font-awesome-icon icon="fa-solid fa-envelope" class="text-blue-500" />
           </div>
           <div>
-            <p class="text-2xl font-bold text-repae-gray-900 dark:text-white">{{ stats.nouvelles }}</p>
+            <p class="text-2xl font-bold text-repae-gray-900 dark:text-white">{{ stats.byStatus.SUBMITTED }}</p>
             <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400">Nouvelles</p>
           </div>
         </div>
@@ -129,7 +155,7 @@ const toggleSortOrder = () => {
             <font-awesome-icon icon="fa-solid fa-clock" class="text-orange-500" />
           </div>
           <div>
-            <p class="text-2xl font-bold text-repae-gray-900 dark:text-white">{{ stats.enCours }}</p>
+            <p class="text-2xl font-bold text-repae-gray-900 dark:text-white">{{ stats.byStatus.IN_REVIEW }}</p>
             <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400">En cours</p>
           </div>
         </div>
@@ -141,8 +167,8 @@ const toggleSortOrder = () => {
             <font-awesome-icon icon="fa-solid fa-check-circle" class="text-emerald-500" />
           </div>
           <div>
-            <p class="text-2xl font-bold text-repae-gray-900 dark:text-white">{{ stats.acceptees }}</p>
-            <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400">Acceptees</p>
+            <p class="text-2xl font-bold text-repae-gray-900 dark:text-white">{{ stats.byStatus.ACCEPTED }}</p>
+            <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400">Acceptées</p>
           </div>
         </div>
       </div>
@@ -153,8 +179,8 @@ const toggleSortOrder = () => {
             <font-awesome-icon icon="fa-solid fa-times-circle" class="text-red-500" />
           </div>
           <div>
-            <p class="text-2xl font-bold text-repae-gray-900 dark:text-white">{{ stats.refusees }}</p>
-            <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400">Refusees</p>
+            <p class="text-2xl font-bold text-repae-gray-900 dark:text-white">{{ stats.byStatus.REJECTED }}</p>
+            <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400">Refusées</p>
           </div>
         </div>
       </div>
@@ -172,32 +198,31 @@ const toggleSortOrder = () => {
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="Rechercher par nom, competence ou offre..."
+            placeholder="Rechercher par nom, compétence ou offre..."
             class="w-full pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 rounded-xl focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 text-repae-gray-900 dark:text-white placeholder-repae-gray-400 transition-colors"
           />
         </div>
 
-        <!-- Statut Filter -->
+        <!-- Status Filter -->
         <select
-          v-model="selectedStatut"
+          v-model="selectedStatus"
           class="px-4 py-2.5 bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 rounded-xl focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 text-repae-gray-900 dark:text-white cursor-pointer"
         >
           <option value="all">Tous les statuts</option>
-          <option value="nouvelle">Nouvelles</option>
-          <option value="vue">Vues</option>
-          <option value="en_cours">En cours</option>
-          <option value="acceptee">Acceptees</option>
-          <option value="refusee">Refusees</option>
+          <option v-for="status in RECRUITER_APPLICATION_STATUSES" :key="status" :value="status">
+            {{ recruiterApplicationStatusConfig[status].pluralLabel }}
+          </option>
         </select>
 
         <!-- Type Filter -->
         <select
-          v-model="selectedType"
+          v-model="selectedKind"
           class="px-4 py-2.5 bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 rounded-xl focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 text-repae-gray-900 dark:text-white cursor-pointer"
         >
           <option value="all">Tous les types</option>
-          <option value="emploi">Offres d'emploi</option>
-          <option value="stage">Stages</option>
+          <option v-for="kind in kindOptions" :key="kind.value" :value="kind.value">
+            {{ kind.label }}
+          </option>
         </select>
 
         <!-- Sort -->
@@ -207,7 +232,7 @@ const toggleSortOrder = () => {
             class="px-4 py-2.5 bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 rounded-xl focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 text-repae-gray-900 dark:text-white cursor-pointer"
           >
             <option value="date">Par date</option>
-            <option value="statut">Par statut</option>
+            <option value="status">Par statut</option>
           </select>
           <button
             type="button"
@@ -225,7 +250,7 @@ const toggleSortOrder = () => {
 
     <!-- Results count -->
     <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400 mb-4">
-      {{ filteredCandidatures.length }} candidature{{ filteredCandidatures.length > 1 ? 's' : '' }} trouvee{{ filteredCandidatures.length > 1 ? 's' : '' }}
+      {{ filteredCandidatures.length }} candidature{{ filteredCandidatures.length > 1 ? 's' : '' }} trouvée{{ filteredCandidatures.length > 1 ? 's' : '' }}
     </p>
 
     <!-- Candidatures List -->
@@ -240,40 +265,40 @@ const toggleSortOrder = () => {
           <!-- Avatar & Info -->
           <div class="flex items-center gap-4 flex-1">
             <img
-              :src="candidature.alumni.photo_url"
-              :alt="`${candidature.alumni.prenom} ${candidature.alumni.nom}`"
+              :src="candidature.candidate.photoUrl || undefined"
+              :alt="candidateFullName(candidature.candidate)"
               class="w-14 h-14 rounded-xl object-cover"
             />
             <div class="flex-1 min-w-0">
               <div class="flex items-center gap-2 mb-1">
                 <h3 class="font-semibold text-repae-gray-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                  {{ candidature.alumni.prenom }} {{ candidature.alumni.nom }}
+                  {{ candidateFullName(candidature.candidate) }}
                 </h3>
                 <span
                   :class="[
                     'px-2 py-0.5 rounded-full text-xs font-medium',
-                    statutCandidatureConfig[candidature.statut].color
+                    recruiterApplicationStatusConfig[candidature.status].color
                   ]"
                 >
-                  {{ statutCandidatureConfig[candidature.statut].label }}
+                  {{ recruiterApplicationStatusConfig[candidature.status].label }}
                 </span>
               </div>
               <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400 truncate">
-                {{ candidature.alumni.poste_actuel }} - Promo {{ candidature.alumni.promotion }}
+                {{ [candidature.candidate.currentPosition, candidature.candidate.promotion ? `Promo ${candidature.candidate.promotion}` : null].filter(Boolean).join(' - ') }}
               </p>
-              <div class="flex flex-wrap gap-1.5 mt-2">
+              <div v-if="candidature.candidate.skills?.length" class="flex flex-wrap gap-1.5 mt-2">
                 <span
-                  v-for="comp in candidature.alumni.competences.slice(0, 3)"
-                  :key="comp"
+                  v-for="skill in candidature.candidate.skills.slice(0, 3)"
+                  :key="skill.id"
                   class="px-2 py-0.5 bg-gray-100 dark:bg-repae-gray-700 text-repae-gray-600 dark:text-repae-gray-400 rounded text-xs"
                 >
-                  {{ comp }}
+                  {{ skill.name }}
                 </span>
                 <span
-                  v-if="candidature.alumni.competences.length > 3"
+                  v-if="candidature.candidate.skills.length > 3"
                   class="px-2 py-0.5 text-repae-gray-400 text-xs"
                 >
-                  +{{ candidature.alumni.competences.length - 3 }}
+                  +{{ candidature.candidate.skills.length - 3 }}
                 </span>
               </div>
             </div>
@@ -286,19 +311,17 @@ const toggleSortOrder = () => {
                 <span
                   :class="[
                     'px-2 py-0.5 rounded-full text-xs font-medium',
-                    candidature.type_offre === 'emploi'
-                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400'
-                      : 'bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-400'
+                    jobOfferKindConfig[kindOf(candidature)].color
                   ]"
                 >
-                  {{ candidature.type_offre === 'emploi' ? 'Emploi' : 'Stage' }}
+                  {{ jobOfferKindConfig[kindOf(candidature)].label }}
                 </span>
               </div>
               <p class="text-sm font-medium text-repae-gray-900 dark:text-white truncate max-w-[200px]">
-                {{ getOffreTitle(candidature) }}
+                {{ getOfferTitle(candidature) }}
               </p>
               <p class="text-xs text-repae-gray-400 mt-1">
-                {{ new Date(candidature.date_candidature).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) }}
+                {{ new Date(candidature.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) }}
               </p>
             </div>
             <font-awesome-icon
@@ -310,12 +333,12 @@ const toggleSortOrder = () => {
 
         <!-- Note recruteur -->
         <div
-          v-if="candidature.note_recruteur"
+          v-if="candidature.recruiterNote"
           class="mt-3 pt-3 border-t border-gray-100 dark:border-repae-gray-700"
         >
           <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400 flex items-center gap-2">
             <font-awesome-icon icon="fa-solid fa-sticky-note" class="text-yellow-500" />
-            {{ candidature.note_recruteur }}
+            {{ candidature.recruiterNote }}
           </p>
         </div>
       </NuxtLink>
@@ -327,21 +350,24 @@ const toggleSortOrder = () => {
         <font-awesome-icon icon="fa-solid fa-inbox" class="text-2xl text-repae-gray-400" />
       </div>
       <h3 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white mb-2">
-        Aucune candidature trouvee
+        Aucune candidature trouvée
       </h3>
       <p class="text-repae-gray-500 dark:text-repae-gray-400 mb-6">
-        {{ searchQuery || selectedStatut !== 'all' || selectedType !== 'all'
-          ? 'Aucune candidature ne correspond a vos criteres de recherche.'
-          : 'Vous n\'avez pas encore recu de candidatures.' }}
+        <template v-if="hasActiveFilters">
+          Aucune candidature ne correspond à vos critères de recherche.
+        </template>
+        <template v-else>
+          Vous n'avez pas encore reçu de candidatures.
+        </template>
       </p>
       <div class="flex flex-col sm:flex-row gap-3 justify-center">
         <button
-          v-if="searchQuery || selectedStatut !== 'all' || selectedType !== 'all'"
+          v-if="hasActiveFilters"
           type="button"
           class="px-6 py-3 bg-gray-100 dark:bg-repae-gray-700 hover:bg-gray-200 dark:hover:bg-repae-gray-600 text-repae-gray-700 dark:text-repae-gray-300 rounded-xl font-medium transition-colors cursor-pointer"
-          @click="searchQuery = ''; selectedStatut = 'all'; selectedType = 'all'"
+          @click="resetFilters"
         >
-          Reinitialiser les filtres
+          Réinitialiser les filtres
         </button>
         <NuxtLink
           to="/espace-entreprises/offres/publier"

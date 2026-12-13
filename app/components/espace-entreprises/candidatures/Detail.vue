@@ -1,39 +1,35 @@
 <script setup lang="ts">
-import type { Candidature, StatutCandidature } from '~/data/espace-entreprises/candidatures'
-import { statutCandidatureConfig } from '~/data/espace-entreprises/candidatures'
+import type { Application, ApplicationStatus } from '~/types/job'
+import { candidateFullName, recruiterApplicationStatusConfig } from '~/utils/job-labels'
 
 const props = defineProps<{
-  candidature: Candidature
+  candidature: Application
 }>()
 
 const emit = defineEmits<{
-  (e: 'update-status', status: StatutCandidature): void
+  (e: 'update-status', status: ApplicationStatus): void
   (e: 'update-note', note: string): void
 }>()
 
 // Local state for note
-const noteContent = ref(props.candidature.note_recruteur || '')
-const noteLastUpdated = ref(props.candidature.date_derniere_action)
+const noteContent = ref(props.candidature.recruiterNote || '')
+const noteLastUpdated = ref<string | undefined>(props.candidature.recruiterNote ? props.candidature.updatedAt : undefined)
 
-// Status history (mock)
+// Historique des statuts (le plus récent en premier)
 const statusHistory = computed(() => {
-  const history = [
-    {
-      status: 'nouvelle' as StatutCandidature,
-      date: props.candidature.date_candidature,
-      label: 'Candidature recue'
-    }
-  ]
+  const history = props.candidature.statusHistory?.length
+    ? props.candidature.statusHistory
+    : [{ status: 'SUBMITTED' as ApplicationStatus, changedAt: props.candidature.createdAt }]
 
-  if (props.candidature.statut !== 'nouvelle') {
-    history.push({
-      status: props.candidature.statut,
-      date: props.candidature.date_derniere_action || props.candidature.date_candidature,
-      label: `Statut change en "${statutCandidatureConfig[props.candidature.statut].label}"`
-    })
-  }
-
-  return history.reverse()
+  return history
+    .map((change, index) => ({
+      status: change.status,
+      date: change.changedAt,
+      label: index === 0 && change.status === 'SUBMITTED'
+        ? 'Candidature reçue'
+        : `Statut changé en "${recruiterApplicationStatusConfig[change.status].label}"`
+    }))
+    .reverse()
 })
 
 const formatDate = (dateStr: string) => {
@@ -44,7 +40,7 @@ const formatDate = (dateStr: string) => {
   })
 }
 
-const handleStatusUpdate = (status: StatutCandidature) => {
+const handleStatusUpdate = (status: ApplicationStatus) => {
   emit('update-status', status)
 }
 
@@ -53,7 +49,7 @@ const handleNoteSave = () => {
   noteLastUpdated.value = new Date().toISOString()
 }
 
-watch(() => props.candidature.note_recruteur, (newNote) => {
+watch(() => props.candidature.recruiterNote, (newNote) => {
   noteContent.value = newNote || ''
 })
 </script>
@@ -67,53 +63,62 @@ watch(() => props.candidature.note_recruteur, (newNote) => {
         <div class="flex items-start justify-between mb-6">
           <div class="flex items-center gap-4">
             <img
-              :src="candidature.alumni.photo_url"
-              :alt="`${candidature.alumni.prenom} ${candidature.alumni.nom}`"
+              :src="candidature.candidate.photoUrl || undefined"
+              :alt="candidateFullName(candidature.candidate)"
               class="w-16 h-16 rounded-full object-cover border-2 border-gray-100 dark:border-repae-gray-700"
             />
             <div>
               <h2 class="text-xl font-bold font-brand text-repae-gray-900 dark:text-white">
-                {{ candidature.alumni.prenom }} {{ candidature.alumni.nom }}
+                {{ candidateFullName(candidature.candidate) }}
               </h2>
-              <p class="text-repae-gray-500 dark:text-repae-gray-400">
-                {{ candidature.alumni.poste_actuel }}
+              <p v-if="candidature.candidate.currentPosition" class="text-repae-gray-500 dark:text-repae-gray-400">
+                {{ candidature.candidate.currentPosition }}
               </p>
             </div>
           </div>
-          <EspaceEntreprisesCandidaturesStatusBadge :statut="candidature.statut" />
+          <EspaceEntreprisesCandidaturesStatusBadge :status="candidature.status" />
         </div>
 
         <div class="flex items-center gap-6 text-sm text-repae-gray-500 dark:text-repae-gray-400">
           <span class="flex items-center gap-2">
             <font-awesome-icon icon="fa-solid fa-calendar-alt" />
-            Candidature du {{ formatDate(candidature.date_candidature) }}
+            Candidature du {{ formatDate(candidature.createdAt) }}
           </span>
-          <span class="flex items-center gap-2">
+          <span v-if="candidature.candidate.promotion" class="flex items-center gap-2">
             <font-awesome-icon icon="fa-solid fa-graduation-cap" />
-            Promo {{ candidature.alumni.promotion }}
+            Promo {{ candidature.candidate.promotion }}
           </span>
-          <span class="flex items-center gap-2">
+          <span v-if="candidature.candidate.city" class="flex items-center gap-2">
             <font-awesome-icon icon="fa-solid fa-map-marker-alt" />
-            {{ candidature.alumni.ville }}
+            {{ candidature.candidate.city }}
           </span>
         </div>
       </div>
 
       <!-- Lettre de motivation -->
-      <div class="bg-white dark:bg-repae-gray-800 rounded-xl border border-gray-200 dark:border-repae-gray-700 p-6">
+      <div v-if="candidature.coverLetter || candidature.coverLetterUrl" class="bg-white dark:bg-repae-gray-800 rounded-xl border border-gray-200 dark:border-repae-gray-700 p-6">
         <h3 class="text-sm font-medium text-repae-gray-500 dark:text-repae-gray-400 mb-4 flex items-center gap-2">
           <font-awesome-icon icon="fa-solid fa-envelope" class="text-emerald-500" />
           Lettre de motivation
         </h3>
-        <div class="p-4 bg-gray-50 dark:bg-repae-gray-900 rounded-xl">
+        <div v-if="candidature.coverLetter" class="p-4 bg-gray-50 dark:bg-repae-gray-900 rounded-xl">
           <p class="text-sm text-repae-gray-700 dark:text-repae-gray-300 leading-relaxed whitespace-pre-wrap">
-            {{ candidature.lettre_motivation }}
+            {{ candidature.coverLetter }}
           </p>
         </div>
+        <a
+          v-if="candidature.coverLetterUrl"
+          :href="candidature.coverLetterUrl"
+          target="_blank"
+          class="mt-3 inline-flex items-center gap-2 text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
+        >
+          <font-awesome-icon icon="fa-solid fa-file-pdf" class="text-red-500" />
+          Lettre jointe
+        </a>
       </div>
 
       <!-- CV Section -->
-      <div class="bg-white dark:bg-repae-gray-800 rounded-xl border border-gray-200 dark:border-repae-gray-700 p-6">
+      <div v-if="candidature.cvUrl" class="bg-white dark:bg-repae-gray-800 rounded-xl border border-gray-200 dark:border-repae-gray-700 p-6">
         <h3 class="text-sm font-medium text-repae-gray-500 dark:text-repae-gray-400 mb-4 flex items-center gap-2">
           <font-awesome-icon icon="fa-solid fa-file-pdf" class="text-red-500" />
           Curriculum Vitae
@@ -125,7 +130,7 @@ watch(() => props.candidature.note_recruteur, (newNote) => {
             </div>
             <div>
               <p class="text-sm font-medium text-repae-gray-900 dark:text-white">
-                CV_{{ candidature.alumni.prenom }}_{{ candidature.alumni.nom }}.pdf
+                CV_{{ candidature.candidate.firstName }}_{{ candidature.candidate.lastName }}.pdf
               </p>
               <p class="text-xs text-repae-gray-400">
                 Document PDF
@@ -133,12 +138,12 @@ watch(() => props.candidature.note_recruteur, (newNote) => {
             </div>
           </div>
           <a
-            :href="candidature.cv_url"
+            :href="candidature.cvUrl"
             target="_blank"
             class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
           >
             <font-awesome-icon icon="fa-solid fa-cloud-upload-alt" class="rotate-180" />
-            Telecharger
+            Télécharger
           </a>
         </div>
       </div>
@@ -165,13 +170,13 @@ watch(() => props.candidature.note_recruteur, (newNote) => {
             <div
               :class="[
                 'w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0',
-                statutCandidatureConfig[event.status].color.replace('text-', 'bg-').split(' ')[0]
+                recruiterApplicationStatusConfig[event.status].color.replace('text-', 'bg-').split(' ')[0]
               ]"
             >
               <font-awesome-icon
-                :icon="statutCandidatureConfig[event.status].icon"
+                :icon="recruiterApplicationStatusConfig[event.status].icon"
                 class="text-xs"
-                :class="statutCandidatureConfig[event.status].color.split(' ').find(c => c.startsWith('text-'))"
+                :class="recruiterApplicationStatusConfig[event.status].color.split(' ').find(c => c.startsWith('text-'))"
               />
             </div>
             <div>
@@ -190,12 +195,12 @@ watch(() => props.candidature.note_recruteur, (newNote) => {
     <!-- Sidebar -->
     <div class="space-y-6">
       <!-- Mini profile -->
-      <EspaceEntreprisesCandidaturesCandidatMiniProfile :alumni="candidature.alumni" />
+      <EspaceEntreprisesCandidaturesCandidatMiniProfile :candidate="candidature.candidate" />
 
       <!-- Actions -->
       <EspaceEntreprisesCandidaturesActions
-        :current-status="candidature.statut"
-        :cv-url="candidature.cv_url"
+        :current-status="candidature.status"
+        :cv-url="candidature.cvUrl"
         @update-status="handleStatusUpdate"
       />
     </div>

@@ -62,23 +62,26 @@ export const etapesAdhesion = [
     description: 'Être ancien étudiant de l\'ESATIC (diplômé ou ayant complété au moins une année).',
     icon: 'fa-solid fa-check'
   },
+  // Ordre aligné sur le flux réel : `POST /auth/register/alumni` exige le moyen,
+  // la référence et la preuve de paiement dès l'envoi du formulaire ; l'admin
+  // valide ensuite l'adhésion via `PATCH /alumnis/:id/adhere`.
   {
     numero: 2,
-    titre: 'Remplir le formulaire',
-    description: 'Complétez le formulaire d\'adhésion avec vos informations personnelles et professionnelles.',
-    icon: 'fa-solid fa-envelope'
+    titre: 'Paiement de l\'adhésion',
+    description: 'Réglez votre adhésion unique (5 000 FCFA, à vie) via les moyens de paiement disponibles et conservez la preuve de paiement.',
+    icon: 'fa-solid fa-handshake'
   },
   {
     numero: 3,
-    titre: 'Validation du bureau',
-    description: 'Votre demande sera examinée et validée par le bureau du REPAE.',
-    icon: 'fa-solid fa-user-tie'
+    titre: 'Remplir le formulaire',
+    description: 'Complétez le formulaire d\'adhésion avec vos informations et joignez la référence et la preuve de votre paiement.',
+    icon: 'fa-solid fa-envelope'
   },
   {
     numero: 4,
-    titre: 'Paiement de l\'adhésion',
-    description: 'Réglez votre adhésion unique (5 000 FCFA, à vie) via les moyens de paiement disponibles.',
-    icon: 'fa-solid fa-handshake'
+    titre: 'Validation du bureau',
+    description: 'Votre demande et votre paiement sont vérifiés puis validés par le bureau du REPAE.',
+    icon: 'fa-solid fa-user-tie'
   },
   {
     numero: 5,

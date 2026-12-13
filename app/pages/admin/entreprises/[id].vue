@@ -1,7 +1,16 @@
 <script setup lang="ts">
-import type { CurrentEntreprise } from '~/data/admin/entreprises'
+import type { CompanySector, CompanySize, PartnerCompany } from '~/types/company'
 import type { ImageVariants } from '~/types/image'
-import { findEntrepriseById, secteursActivite, entreprisesMock } from '~/data/admin/entreprises'
+import { findPartnerCompanyById, partnerCompaniesMock } from '~/data/admin/entreprises'
+import { findLoyaltyAccountByCompanyId, getLoyaltyTier } from '~/data/espace-entreprises/fidelite'
+import {
+  COMPANY_SECTORS,
+  COMPANY_SIZES,
+  companySectorConfig,
+  companySizeConfig,
+  companyVerificationConfig,
+} from '~/utils/company-labels'
+import { loyaltyTierConfig } from '~/utils/loyalty-labels'
 
 definePageMeta({
   layout: 'admin',
@@ -11,25 +20,25 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 
-const entrepriseId = route.params.id as string
+const companyId = route.params.id as string
 
 // State
 const loading = ref(true)
 const saving = ref(false)
-const original = ref<CurrentEntreprise | null>(null)
+const original = ref<PartnerCompany | null>(null)
 
 const form = reactive({
-  nom: '',
+  name: '',
   description: '',
-  secteur_activite: '',
-  taille: '' as '' | 'startup' | 'pme' | 'grande_entreprise',
-  email_contact: '',
-  telephone: '',
-  site_web: '',
-  adresse: '',
-  ville: '',
-  pays: '',
-  verifie: false,
+  sector: '' as '' | CompanySector,
+  size: '' as '' | CompanySize,
+  contactEmail: '',
+  phoneNumber: '',
+  websiteUrl: '',
+  address: '',
+  city: '',
+  country: '',
+  isVerified: false,
 })
 
 const verificationOptions = [
@@ -49,24 +58,9 @@ const currentLogo = computed(() => logoPreview.value || existingLogo.value)
 // Verify action
 const verifying = ref(false)
 
-// Helpers
-const verifiedConfig: Record<string, { label: string; class: string }> = {
-  true: { label: 'Vérifiée', class: 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400' },
-  false: { label: 'Non vérifiée', class: 'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-400' },
-}
-
-const tailleConfig: Record<string, { label: string; class: string }> = {
-  startup: { label: 'Startup', class: 'bg-purple-100 text-purple-700 dark:bg-purple-500/15 dark:text-purple-400' },
-  pme: { label: 'PME', class: 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-400' },
-  grande_entreprise: { label: 'Grande entreprise', class: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-400' },
-}
-
-const badgeConfig: Record<string, { label: string; icon: string; class: string }> = {
-  bronze: { label: 'Bronze', icon: 'fa-solid fa-medal', class: 'text-amber-600 dark:text-amber-400' },
-  silver: { label: 'Silver', icon: 'fa-solid fa-medal', class: 'text-gray-500 dark:text-gray-300' },
-  gold: { label: 'Gold', icon: 'fa-solid fa-crown', class: 'text-yellow-500 dark:text-yellow-400' },
-  platinum: { label: 'Platinum', icon: 'fa-solid fa-gem', class: 'text-purple-500 dark:text-purple-400' },
-}
+// Fidélité : solde du compte de l'entreprise (0 sans compte), palier déduit du solde
+const loyaltyPoints = computed(() => findLoyaltyAccountByCompanyId(companyId)?.pointsBalance ?? 0)
+const loyaltyTier = computed(() => getLoyaltyTier(loyaltyPoints.value))
 
 const formatDate = (date: string) => {
   return new Date(date).toLocaleDateString('fr-FR', {
@@ -80,7 +74,7 @@ const formatDate = (date: string) => {
 onMounted(async () => {
   try {
     await new Promise(resolve => setTimeout(resolve, 300))
-    const data = findEntrepriseById(entrepriseId)
+    const data = findPartnerCompanyById(companyId)
     if (!data) {
       toast.error('Erreur', 'Entreprise non trouvée.')
       router.push('/admin/entreprises')
@@ -88,19 +82,19 @@ onMounted(async () => {
     }
 
     original.value = { ...data }
-    form.nom = data.nom
+    form.name = data.name
     form.description = data.description
-    form.secteur_activite = data.secteur_activite
-    form.taille = data.taille
-    form.email_contact = data.email_contact
-    form.telephone = data.telephone
-    form.site_web = data.site_web
-    form.adresse = data.adresse
-    form.ville = data.ville
-    form.pays = data.pays
-    form.verifie = data.verifie
+    form.sector = data.sector
+    form.size = data.size
+    form.contactEmail = data.contactEmail ?? ''
+    form.phoneNumber = data.phoneNumber ?? ''
+    form.websiteUrl = data.websiteUrl ?? ''
+    form.address = data.address ?? ''
+    form.city = data.city
+    form.country = data.country
+    form.isVerified = data.isVerified
 
-    if (data.logo_url) existingLogo.value = data.logo_url
+    if (data.logoUrl) existingLogo.value = data.logoUrl
   } catch {
     toast.error('Erreur', 'Impossible de charger l\'entreprise.')
     router.push('/admin/entreprises')
@@ -151,15 +145,16 @@ const handleVerify = async () => {
   verifying.value = true
   try {
     await new Promise(resolve => setTimeout(resolve, 500))
-    const found = entreprisesMock.find(e => e.id === entrepriseId)
+    const found = partnerCompaniesMock.find(c => c.id === companyId)
     if (found) {
-      found.verifie = !found.verifie
+      found.isVerified = !found.isVerified
+      found.updatedAt = new Date().toISOString()
       original.value = { ...found }
-      form.verifie = found.verifie
+      form.isVerified = found.isVerified
     }
     toast.success(
-      found?.verifie ? 'Entreprise vérifiée' : 'Vérification retirée',
-      `${original.value.nom} a été ${found?.verifie ? 'vérifiée' : 'dévérifiée'}.`,
+      found?.isVerified ? 'Entreprise vérifiée' : 'Vérification retirée',
+      `${original.value.name} a été ${found?.isVerified ? 'vérifiée' : 'dévérifiée'}.`,
     )
   } catch {
     toast.error('Erreur', 'Impossible de modifier le statut de vérification.')
@@ -170,19 +165,20 @@ const handleVerify = async () => {
 
 // Submit
 const submit = async () => {
-  if (!form.nom.trim()) {
+  if (!form.name.trim()) {
     toast.warning('Champ requis', 'Le nom de l\'entreprise est obligatoire.')
     return
   }
-  if (!form.secteur_activite) {
+  if (!form.sector) {
     toast.warning('Champ requis', 'Le secteur d\'activité est obligatoire.')
     return
   }
-  if (!form.taille) {
+  if (!form.size) {
     toast.warning('Champ requis', 'La taille de l\'entreprise est obligatoire.')
     return
   }
-  if (!form.email_contact.trim()) {
+  const { sector, size } = form
+  if (!form.contactEmail.trim()) {
     toast.warning('Champ requis', 'L\'email de contact est obligatoire.')
     return
   }
@@ -190,23 +186,24 @@ const submit = async () => {
   saving.value = true
   try {
     await new Promise(resolve => setTimeout(resolve, 500))
-    const found = entreprisesMock.find(e => e.id === entrepriseId)
+    const found = partnerCompaniesMock.find(c => c.id === companyId)
     if (found) {
       Object.assign(found, {
-        nom: form.nom,
+        name: form.name,
         description: form.description,
-        secteur_activite: form.secteur_activite,
-        taille: form.taille,
-        email_contact: form.email_contact,
-        telephone: form.telephone,
-        site_web: form.site_web,
-        adresse: form.adresse,
-        ville: form.ville,
-        pays: form.pays,
-        verifie: form.verifie,
+        sector,
+        size,
+        contactEmail: form.contactEmail,
+        phoneNumber: form.phoneNumber || null,
+        websiteUrl: form.websiteUrl || null,
+        address: form.address || null,
+        city: form.city,
+        country: form.country,
+        isVerified: form.isVerified,
+        updatedAt: new Date().toISOString(),
       })
-      if (logoPreview.value) found.logo_url = logoPreview.value
-      else if (!existingLogo.value) found.logo_url = ''
+      if (logoPreview.value) found.logoUrl = logoPreview.value
+      else if (!existingLogo.value) found.logoUrl = null
     }
     toast.success('Entreprise mise à jour', 'Les modifications ont été enregistrées.')
     router.push('/admin/entreprises')
@@ -243,23 +240,23 @@ onUnmounted(() => {
           <div>
             <div class="flex items-center gap-3 flex-wrap">
               <h2 class="text-xl font-bold font-brand text-repae-gray-900 dark:text-white">
-                {{ original.nom }}
+                {{ original.name }}
               </h2>
               <span
                 :class="[
                   'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold',
-                  verifiedConfig[String(original.verifie)]?.class || ''
+                  companyVerificationConfig[original.isVerified ? 'true' : 'false'].color
                 ]"
               >
-                {{ verifiedConfig[String(original.verifie)]?.label }}
+                {{ companyVerificationConfig[original.isVerified ? 'true' : 'false'].label }}
               </span>
               <span
                 :class="[
                   'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold',
-                  tailleConfig[original.taille]?.class || ''
+                  companySizeConfig[original.size].color
                 ]"
               >
-                {{ tailleConfig[original.taille]?.label }}
+                {{ companySizeConfig[original.size].label }}
               </span>
             </div>
             <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400 mt-0.5">
@@ -273,17 +270,17 @@ onUnmounted(() => {
           :disabled="verifying"
           :class="[
             'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold font-brand text-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0',
-            original.verifie
+            original.isVerified
               ? 'bg-orange-100 dark:bg-orange-500/15 text-orange-700 dark:text-orange-400 hover:bg-orange-200 dark:hover:bg-orange-500/25'
               : 'bg-green-100 dark:bg-green-500/15 text-green-700 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-500/25'
           ]"
           @click="handleVerify"
         >
           <font-awesome-icon
-            :icon="verifying ? 'fa-solid fa-spinner' : (original.verifie ? 'fa-solid fa-times-circle' : 'fa-solid fa-check-circle')"
+            :icon="verifying ? 'fa-solid fa-spinner' : (original.isVerified ? 'fa-solid fa-times-circle' : 'fa-solid fa-check-circle')"
             :class="{ 'animate-spin': verifying }"
           />
-          {{ original.verifie ? 'Dévérifier' : 'Vérifier' }}
+          {{ original.isVerified ? 'Dévérifier' : 'Vérifier' }}
         </button>
       </div>
 
@@ -359,7 +356,7 @@ onUnmounted(() => {
             Nom de l'entreprise *
           </label>
           <input
-            v-model="form.nom"
+            v-model="form.name"
             type="text"
             placeholder="Nom de l'entreprise"
             class="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 text-repae-gray-900 dark:text-white placeholder:text-repae-gray-400 focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 transition-all"
@@ -373,12 +370,12 @@ onUnmounted(() => {
               Secteur d'activité *
             </label>
             <select
-              v-model="form.secteur_activite"
+              v-model="form.sector"
               class="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 text-repae-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 cursor-pointer transition-all"
             >
               <option value="" disabled>Sélectionner un secteur</option>
-              <option v-for="secteur in secteursActivite" :key="secteur" :value="secteur">
-                {{ secteur }}
+              <option v-for="sector in COMPANY_SECTORS" :key="sector" :value="sector">
+                {{ companySectorConfig[sector].label }}
               </option>
             </select>
           </div>
@@ -388,13 +385,13 @@ onUnmounted(() => {
               Taille *
             </label>
             <select
-              v-model="form.taille"
+              v-model="form.size"
               class="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 text-repae-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 cursor-pointer transition-all"
             >
               <option value="" disabled>Sélectionner la taille</option>
-              <option value="startup">Startup</option>
-              <option value="pme">PME</option>
-              <option value="grande_entreprise">Grande entreprise</option>
+              <option v-for="size in COMPANY_SIZES" :key="size" :value="size">
+                {{ companySizeConfig[size].label }}
+              </option>
             </select>
           </div>
         </div>
@@ -423,7 +420,7 @@ onUnmounted(() => {
               Email de contact *
             </label>
             <input
-              v-model="form.email_contact"
+              v-model="form.contactEmail"
               type="email"
               placeholder="contact@entreprise.ci"
               class="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 text-repae-gray-900 dark:text-white placeholder:text-repae-gray-400 focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 transition-all"
@@ -435,7 +432,7 @@ onUnmounted(() => {
               Téléphone
             </label>
             <input
-              v-model="form.telephone"
+              v-model="form.phoneNumber"
               type="tel"
               placeholder="+225 XX XX XX XX XX"
               class="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 text-repae-gray-900 dark:text-white placeholder:text-repae-gray-400 focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 transition-all"
@@ -449,7 +446,7 @@ onUnmounted(() => {
             Site web
           </label>
           <input
-            v-model="form.site_web"
+            v-model="form.websiteUrl"
             type="url"
             placeholder="https://entreprise.ci"
             class="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 text-repae-gray-900 dark:text-white placeholder:text-repae-gray-400 focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 transition-all"
@@ -463,7 +460,7 @@ onUnmounted(() => {
               Adresse
             </label>
             <input
-              v-model="form.adresse"
+              v-model="form.address"
               type="text"
               placeholder="Adresse de l'entreprise"
               class="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 text-repae-gray-900 dark:text-white placeholder:text-repae-gray-400 focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 transition-all"
@@ -475,7 +472,7 @@ onUnmounted(() => {
               Ville
             </label>
             <input
-              v-model="form.ville"
+              v-model="form.city"
               type="text"
               placeholder="Ville"
               class="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 text-repae-gray-900 dark:text-white placeholder:text-repae-gray-400 focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 transition-all"
@@ -487,7 +484,7 @@ onUnmounted(() => {
               Pays
             </label>
             <input
-              v-model="form.pays"
+              v-model="form.country"
               type="text"
               placeholder="Pays"
               class="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 text-repae-gray-900 dark:text-white placeholder:text-repae-gray-400 focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 transition-all"
@@ -506,7 +503,7 @@ onUnmounted(() => {
               <div>
                 <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400">Date de création</p>
                 <p class="text-sm font-semibold font-brand text-repae-gray-900 dark:text-white">
-                  {{ formatDate(original.date_creation) }}
+                  {{ formatDate(original.createdAt) }}
                 </p>
               </div>
             </div>
@@ -516,20 +513,20 @@ onUnmounted(() => {
               <div>
                 <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400">Points fidélité</p>
                 <p class="text-sm font-semibold font-brand text-repae-gray-900 dark:text-white">
-                  {{ original.points_fidelite }} pts
+                  {{ loyaltyPoints }} pts
                 </p>
               </div>
             </div>
 
             <div class="flex items-center gap-3 p-3 rounded-xl bg-gray-50 dark:bg-repae-gray-900">
               <font-awesome-icon
-                :icon="badgeConfig[original.badge_recruteur]?.icon || 'fa-solid fa-medal'"
-                :class="badgeConfig[original.badge_recruteur]?.class || ''"
+                :icon="loyaltyTierConfig[loyaltyTier].icon"
+                :class="loyaltyTierConfig[loyaltyTier].iconColor"
               />
               <div>
                 <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400">Badge recruteur</p>
                 <p class="text-sm font-semibold font-brand text-repae-gray-900 dark:text-white">
-                  {{ badgeConfig[original.badge_recruteur]?.label || original.badge_recruteur }}
+                  {{ loyaltyTierConfig[loyaltyTier].label }}
                 </p>
               </div>
             </div>
@@ -548,11 +545,11 @@ onUnmounted(() => {
               type="button"
               :class="[
                 'flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 font-semibold font-brand text-sm transition-all cursor-pointer',
-                form.verifie === opt.value
+                form.isVerified === opt.value
                   ? opt.class
                   : 'border-gray-200 dark:border-repae-gray-700 text-repae-gray-500 dark:text-repae-gray-400 hover:border-gray-300 dark:hover:border-repae-gray-600'
               ]"
-              @click="form.verifie = opt.value"
+              @click="form.isVerified = opt.value"
             >
               <font-awesome-icon :icon="opt.icon" />
               {{ opt.label }}

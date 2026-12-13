@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { getProfilById } from '~/data/espace-entreprises/profils-it'
-import { getOrGenerateProfilDetails } from '~/data/espace-entreprises/profils-it-details'
+import { getItProfileById } from '~/data/espace-entreprises/profils-it'
 
 definePageMeta({
   layout: 'espace-entreprises',
@@ -8,45 +7,42 @@ definePageMeta({
 })
 
 const route = useRoute()
-const profilId = route.params.id as string
+const profileId = route.params.id as string
 
-// Get basic profile data
-const profil = computed(() => getProfilById(profilId))
-
-// Get detailed profile data (CV format)
-const profilDetails = computed(() => {
-  if (!profil.value) return null
-  return getOrGenerateProfilDetails(profilId, profil.value)
-})
+// Équivalent de GET /alumnis/:id (+ parcours) — mock
+const profile = computed(() => getItProfileById(profileId))
 
 // 404 handling
-if (!profil.value) {
+if (!profile.value) {
   throw createError({
     statusCode: 404,
-    statusMessage: 'Profil non trouve'
+    statusMessage: 'Profil non trouvé'
   })
 }
 
 useHead({
-  title: `${profil.value.prenom} ${profil.value.nom} - Profil IT | REPAE`
+  title: `${profile.value.firstName} ${profile.value.lastName} - Profil IT | REPAE`
 })
+
+// Coordonnées affichées seulement si l'alumni l'accepte (préférences hors AlumniDto)
+const visibleEmail = computed(() => (profile.value?.isEmailVisible ? profile.value.email : undefined))
+const visiblePhone = computed(() => (profile.value?.isPhoneVisible ? profile.value.phoneNumber : undefined))
 
 // Actions handlers
 const handleContact = () => {
-  // Open contact modal or navigate to contact form
-  if (profilDetails.value?.email) {
-    window.location.href = `mailto:${profilDetails.value.email}`
+  if (visibleEmail.value) {
+    window.location.href = `mailto:${visibleEmail.value}`
   }
 }
 
 const handleDownloadCV = () => {
   // In real app, this would trigger CV PDF generation/download
-  alert('Fonctionnalite de telechargement du CV - a implementer')
+  alert('Fonctionnalité de téléchargement du CV - à implémenter')
 }
 </script>
 
 <template>
-  <div v-if="profil && profilDetails" class="max-w-6xl mx-auto">
+  <div v-if="profile" class="max-w-6xl mx-auto">
     <!-- Back button -->
     <NuxtLink
       to="/espace-entreprises/consulter-it"
@@ -58,7 +54,7 @@ const handleDownloadCV = () => {
 
     <!-- Profile Header -->
     <EspaceEntreprisesConsulterItProfileHeader
-      :profil="profil"
+      :profile="profile"
       @contact="handleContact"
       @download-cv="handleDownloadCV"
     />
@@ -68,20 +64,17 @@ const handleDownloadCV = () => {
       <!-- Left column - Main content -->
       <div class="lg:col-span-2 space-y-6">
         <!-- About -->
-        <EspaceEntreprisesConsulterItProfileAbout
-          :profil="profil"
-          :langues="profilDetails.langues"
-        />
+        <EspaceEntreprisesConsulterItProfileAbout :profile="profile" />
 
         <!-- Experiences -->
         <EspaceEntreprisesConsulterItProfileExperiences
-          :experiences="profilDetails.experiences"
+          :experiences="profile.experiences"
         />
 
         <!-- Formations & Certifications -->
         <EspaceEntreprisesConsulterItProfileFormations
-          :formations="profilDetails.formations"
-          :certifications="profilDetails.certifications"
+          :educations="profile.educations"
+          :certifications="profile.certifications"
         />
       </div>
 
@@ -89,22 +82,22 @@ const handleDownloadCV = () => {
       <div class="space-y-6">
         <!-- Contact -->
         <EspaceEntreprisesConsulterItProfileContact
-          :email="profilDetails.email"
-          :telephone="profilDetails.telephone"
-          :linkedin="profil.linkedin_url"
-          :github="profil.github_url"
-          :twitter="profil.twitter_url"
-          :portfolio="profil.site_web"
+          :email="visibleEmail"
+          :phone-number="visiblePhone"
+          :linkedin-url="profile.linkedinUrl"
+          :github-url="profile.githubUrl"
+          :x-url="profile.xUrl"
+          :portfolio-url="profile.portfolioUrl"
         />
 
         <!-- Competences -->
         <EspaceEntreprisesConsulterItProfileCompetences
-          :competences="profilDetails.competences_detaillees"
+          :skills="profile.skills ?? []"
         />
 
         <!-- Projets section (if available) -->
         <div
-          v-if="profilDetails.projets && profilDetails.projets.length > 0"
+          v-if="profile.projects.length > 0"
           class="bg-white dark:bg-repae-gray-800 rounded-xl border border-gray-200 dark:border-repae-gray-700 p-6"
         >
           <h2 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white mb-4 flex items-center gap-2">
@@ -114,17 +107,17 @@ const handleDownloadCV = () => {
 
           <div class="space-y-4">
             <div
-              v-for="projet in profilDetails.projets"
-              :key="projet.id"
+              v-for="project in profile.projects"
+              :key="project.id"
               class="p-4 bg-gray-50 dark:bg-repae-gray-900 rounded-xl"
             >
               <div class="flex items-start justify-between gap-2 mb-2">
                 <h3 class="font-medium text-repae-gray-900 dark:text-white text-sm">
-                  {{ projet.nom }}
+                  {{ project.title }}
                 </h3>
                 <a
-                  v-if="projet.url"
-                  :href="projet.url"
+                  v-if="project.projectUrl"
+                  :href="project.projectUrl"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="text-emerald-500 hover:text-emerald-600 transition-colors"
@@ -133,15 +126,15 @@ const handleDownloadCV = () => {
                 </a>
               </div>
               <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400 mb-3">
-                {{ projet.description }}
+                {{ project.description }}
               </p>
               <div class="flex flex-wrap gap-1.5">
                 <span
-                  v-for="tech in projet.technologies"
-                  :key="tech"
+                  v-for="skill in project.skills ?? []"
+                  :key="skill.id"
                   class="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 rounded text-xs"
                 >
-                  {{ tech }}
+                  {{ skill.name }}
                 </span>
               </div>
             </div>
@@ -156,10 +149,10 @@ const handleDownloadCV = () => {
           </h2>
           <div class="space-y-2">
             <p class="font-medium text-repae-gray-900 dark:text-white">
-              {{ profil.ville }}
+              {{ profile.city }}
             </p>
             <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400">
-              {{ profil.pays }}
+              {{ profile.country }}
             </p>
           </div>
         </div>
@@ -172,16 +165,16 @@ const handleDownloadCV = () => {
           </h2>
           <div class="space-y-2">
             <a
-              v-if="profilDetails.email"
-              :href="`mailto:${profilDetails.email}`"
+              v-if="visibleEmail"
+              :href="`mailto:${visibleEmail}`"
               class="flex items-center gap-2 w-full px-4 py-2.5 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-medium text-sm rounded-xl hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-colors"
             >
               <font-awesome-icon icon="fa-solid fa-envelope" />
               Envoyer un email
             </a>
             <a
-              v-if="profilDetails.telephone"
-              :href="`tel:${profilDetails.telephone}`"
+              v-if="visiblePhone"
+              :href="`tel:${visiblePhone}`"
               class="flex items-center gap-2 w-full px-4 py-2.5 bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 font-medium text-sm rounded-xl hover:bg-blue-100 dark:hover:bg-blue-500/20 transition-colors"
             >
               <font-awesome-icon icon="fa-solid fa-phone" />
@@ -193,7 +186,7 @@ const handleDownloadCV = () => {
               @click="handleDownloadCV"
             >
               <font-awesome-icon icon="fa-solid fa-file-pdf" />
-              Telecharger le CV
+              Télécharger le CV
             </button>
             <button
               type="button"
@@ -218,15 +211,15 @@ const handleDownloadCV = () => {
                 Vues du profil
               </span>
               <span class="font-semibold text-repae-gray-900 dark:text-white">
-                {{ profil.nombre_vues }}
+                {{ profile.viewCount }}
               </span>
             </div>
             <div class="flex items-center justify-between">
               <span class="text-sm text-repae-gray-500 dark:text-repae-gray-400">
-                Derniere mise a jour
+                Dernière mise à jour
               </span>
               <span class="font-medium text-repae-gray-900 dark:text-white text-sm">
-                {{ new Date(profil.derniere_mise_a_jour).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) }}
+                {{ new Date(profile.updatedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) }}
               </span>
             </div>
           </div>

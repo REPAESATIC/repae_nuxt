@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import type { Candidature, StatutCandidature } from '~/data/espace-entreprises/candidatures'
-import { getCandidatureById, candidaturesList } from '~/data/espace-entreprises/candidatures'
-import { getOffreById } from '~/data/espace-entreprises/offres-emploi'
-import { getStageById } from '~/data/espace-entreprises/offres-stages'
+import type { Application, ApplicationStatus } from '~/types/job'
+import { applicationsList, getApplicationById } from '~/data/jobs/applications'
+import { getJobOfferById } from '~/data/jobs/job-offers'
+import { candidateFullName, getJobOfferKind, jobOfferKindConfig } from '~/utils/job-labels'
+
+type JobOfferKind = keyof typeof jobOfferKindConfig
 
 definePageMeta({
   layout: 'espace-entreprises',
@@ -14,72 +16,87 @@ const router = useRouter()
 const candidatureId = route.params.id as string
 
 // Get candidature data (reactive to allow updates)
-const candidature = ref<Candidature | undefined>(getCandidatureById(candidatureId))
+const candidature = ref<Application | undefined>(getApplicationById(candidatureId))
 
 // Redirect if not found
 if (!candidature.value) {
   router.push('/espace-entreprises/dashboard')
 }
 
-// Get related offre/stage
-const relatedOffre = computed(() => {
+/** Présentation propre à chaque type d'offre (bannière et lien retour). */
+const kindDisplay: Record<JobOfferKind, {
+  backSegment: string
+  backLabel: string
+  banner: string
+  iconBg: string
+  link: string
+}> = {
+  JOB: {
+    backSegment: 'offres',
+    backLabel: 'Retour aux candidatures de l\'offre',
+    banner: 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20',
+    iconBg: 'bg-emerald-100 dark:bg-emerald-500/20',
+    link: 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-500/20'
+  },
+  INTERNSHIP: {
+    backSegment: 'stages',
+    backLabel: 'Retour aux candidatures du stage',
+    banner: 'bg-purple-50 dark:bg-purple-500/10 border-purple-200 dark:border-purple-500/20',
+    iconBg: 'bg-purple-100 dark:bg-purple-500/20',
+    link: 'text-purple-600 dark:text-purple-400 hover:bg-purple-100 dark:hover:bg-purple-500/20'
+  }
+}
+
+// Offre (ou stage) liée
+const relatedOffer = computed(() => {
   if (!candidature.value) return null
-  if (candidature.value.type_offre === 'emploi') {
-    return {
-      type: 'emploi',
-      data: getOffreById(candidature.value.offre_id),
-      backUrl: `/espace-entreprises/offres/${candidature.value.offre_id}/candidatures`,
-      backLabel: 'Retour aux candidatures de l\'offre'
-    }
-  } else {
-    return {
-      type: 'stage',
-      data: getStageById(candidature.value.offre_id),
-      backUrl: `/espace-entreprises/stages/${candidature.value.offre_id}/candidatures`,
-      backLabel: 'Retour aux candidatures du stage'
-    }
+  const offer = getJobOfferById(candidature.value.jobOfferId) ?? candidature.value.jobOffer ?? null
+  if (!offer) return null
+  const kind = getJobOfferKind(offer)
+  return {
+    offer,
+    kind: jobOfferKindConfig[kind],
+    display: kindDisplay[kind],
+    backUrl: `/espace-entreprises/${kindDisplay[kind].backSegment}/${offer.id}/candidatures`
   }
 })
 
 useHead({
   title: computed(() => candidature.value
-    ? `${candidature.value.alumni.prenom} ${candidature.value.alumni.nom} - Candidature | REPAE`
+    ? `${candidateFullName(candidature.value.candidate)} - Candidature | REPAE`
     : 'Candidature | REPAE'
   )
 })
 
-const handleStatusUpdate = (status: StatutCandidature) => {
-  if (!candidature.value) return
-
-  // Update local state
-  candidature.value = {
-    ...candidature.value,
-    statut: status,
-    date_derniere_action: new Date().toISOString().split('T')[0]
-  }
-
-  // Update in the mock data list (for persistence during session)
-  const index = candidaturesList.findIndex(c => c.id === candidatureId)
+/** Remplace la candidature dans la liste mock (persistance le temps de la session). */
+const persist = (updated: Application) => {
+  candidature.value = updated
+  const index = applicationsList.findIndex(c => c.id === candidatureId)
   if (index !== -1) {
-    candidaturesList[index] = candidature.value
+    applicationsList[index] = updated
   }
+}
+
+const handleStatusUpdate = (status: ApplicationStatus) => {
+  if (!candidature.value) return
+  const now = new Date().toISOString()
+
+  persist({
+    ...candidature.value,
+    status,
+    updatedAt: now,
+    statusHistory: [...(candidature.value.statusHistory ?? []), { status, changedAt: now }]
+  })
 }
 
 const handleNoteUpdate = (note: string) => {
   if (!candidature.value) return
 
-  // Update local state
-  candidature.value = {
+  persist({
     ...candidature.value,
-    note_recruteur: note,
-    date_derniere_action: new Date().toISOString().split('T')[0]
-  }
-
-  // Update in the mock data list
-  const index = candidaturesList.findIndex(c => c.id === candidatureId)
-  if (index !== -1) {
-    candidaturesList[index] = candidature.value
-  }
+    recruiterNote: note,
+    updatedAt: new Date().toISOString()
+  })
 }
 </script>
 
@@ -88,21 +105,21 @@ const handleNoteUpdate = (note: string) => {
     <!-- Header -->
     <div class="mb-8">
       <NuxtLink
-        v-if="relatedOffre"
-        :to="relatedOffre.backUrl"
+        v-if="relatedOffer"
+        :to="relatedOffer.backUrl"
         class="inline-flex items-center gap-2 text-sm text-repae-gray-500 dark:text-repae-gray-400 hover:text-emerald-500 dark:hover:text-emerald-400 transition-colors mb-4"
       >
         <font-awesome-icon icon="fa-solid fa-arrow-left" />
-        {{ relatedOffre.backLabel }}
+        {{ relatedOffer.display.backLabel }}
       </NuxtLink>
 
       <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h1 class="text-2xl md:text-3xl font-bold font-brand text-repae-gray-900 dark:text-white">
-            Candidature de {{ candidature.alumni.prenom }} {{ candidature.alumni.nom }}
+            Candidature de {{ candidateFullName(candidature.candidate) }}
           </h1>
-          <p v-if="relatedOffre?.data" class="text-repae-gray-500 dark:text-repae-gray-400 mt-1">
-            Pour : {{ relatedOffre.data.titre }}
+          <p v-if="relatedOffer" class="text-repae-gray-500 dark:text-repae-gray-400 mt-1">
+            Pour : {{ relatedOffer.offer.title }}
           </p>
         </div>
       </div>
@@ -110,25 +127,21 @@ const handleNoteUpdate = (note: string) => {
 
     <!-- Offre/Stage summary banner -->
     <div
-      v-if="relatedOffre?.data"
+      v-if="relatedOffer"
       :class="[
         'rounded-xl border p-4 mb-6 flex items-center gap-4',
-        relatedOffre.type === 'emploi'
-          ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20'
-          : 'bg-purple-50 dark:bg-purple-500/10 border-purple-200 dark:border-purple-500/20'
+        relatedOffer.display.banner
       ]"
     >
       <div
         :class="[
           'w-12 h-12 rounded-xl flex items-center justify-center',
-          relatedOffre.type === 'emploi'
-            ? 'bg-emerald-100 dark:bg-emerald-500/20'
-            : 'bg-purple-100 dark:bg-purple-500/20'
+          relatedOffer.display.iconBg
         ]"
       >
         <font-awesome-icon
-          :icon="relatedOffre.type === 'emploi' ? 'fa-solid fa-briefcase' : 'fa-solid fa-graduation-cap'"
-          :class="relatedOffre.type === 'emploi' ? 'text-emerald-500' : 'text-purple-500'"
+          :icon="relatedOffer.kind.icon"
+          :class="relatedOffer.kind.iconColor"
           class="text-xl"
         />
       </div>
@@ -136,25 +149,23 @@ const handleNoteUpdate = (note: string) => {
         <p
           :class="[
             'text-xs font-medium uppercase tracking-wide mb-1',
-            relatedOffre.type === 'emploi' ? 'text-emerald-600 dark:text-emerald-400' : 'text-purple-600 dark:text-purple-400'
+            relatedOffer.kind.textColor
           ]"
         >
-          {{ relatedOffre.type === 'emploi' ? 'Offre d\'emploi' : 'Stage' }}
+          {{ relatedOffer.kind.longLabel }}
         </p>
         <p class="font-semibold text-repae-gray-900 dark:text-white">
-          {{ relatedOffre.data.titre }}
+          {{ relatedOffer.offer.title }}
         </p>
       </div>
       <NuxtLink
-        :to="relatedOffre.type === 'emploi' ? '/espace-entreprises/offres' : '/espace-entreprises/stages'"
+        :to="relatedOffer.kind.listPath"
         :class="[
           'px-4 py-2 rounded-lg text-sm font-medium transition-colors',
-          relatedOffre.type === 'emploi'
-            ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-500/20'
-            : 'text-purple-600 dark:text-purple-400 hover:bg-purple-100 dark:hover:bg-purple-500/20'
+          relatedOffer.display.link
         ]"
       >
-        Voir {{ relatedOffre.type === 'emploi' ? 'l\'offre' : 'le stage' }}
+        {{ relatedOffer.kind.viewLabel }}
       </NuxtLink>
     </div>
 
@@ -175,7 +186,7 @@ const handleNoteUpdate = (note: string) => {
       Candidature introuvable
     </h2>
     <p class="text-repae-gray-500 dark:text-repae-gray-400 mb-6">
-      Cette candidature n'existe pas ou a ete supprimee.
+      Cette candidature n'existe pas ou a été supprimée.
     </p>
     <NuxtLink
       to="/espace-entreprises/dashboard"

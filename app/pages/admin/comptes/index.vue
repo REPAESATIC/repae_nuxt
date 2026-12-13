@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { UserItem } from '~/composables/useIdentityApi'
+import type { UserItem, UserRole, UserStatus } from '~/composables/useIdentityApi'
 
 definePageMeta({
   layout: 'admin',
@@ -15,8 +15,8 @@ const page = ref(1)
 const limit = ref(20)
 const loading = ref(true)
 const searchQuery = ref('')
-const roleFilter = ref('')
-const statusFilter = ref('')
+const roleFilter = ref<UserRole | ''>('')
+const statusFilter = ref<UserStatus | ''>('')
 
 // Action state
 const toggling = ref<string | null>(null)
@@ -61,7 +61,9 @@ onMounted(() => {
 const handleToggleStatus = async (item: UserItem) => {
   toggling.value = item.id
   try {
-    const newStatus = item.status === 'BANNED' ? 'PENDING' : 'BANNED'
+    // Réactivation : retour à ACTIVE, seul statut autorisé à se connecter
+    // (UserStatus.canLogin() → isActive() côté identity-service). PENDING bloquerait la connexion.
+    const newStatus: UserStatus = item.status === 'BANNED' ? 'ACTIVE' : 'BANNED'
     await updateUser(item.id, { status: newStatus })
     toast.success(
       newStatus === 'BANNED' ? 'Compte banni' : 'Compte réactivé',
@@ -77,13 +79,13 @@ const handleToggleStatus = async (item: UserItem) => {
 }
 
 // Helpers
-const roleConfig: Record<string, { label: string; class: string }> = {
+const roleConfig: Record<UserRole, { label: string; class: string }> = {
   ADMIN: { label: 'Admin', class: 'bg-repae-blue-100 text-repae-blue-700 dark:bg-repae-blue-500/15 dark:text-repae-blue-400' },
   ALUMNI: { label: 'Alumni', class: 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-400' },
   STUDENT: { label: 'Étudiant', class: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400' },
 }
 
-const statusConfig: Record<string, { label: string; icon: string; class: string }> = {
+const statusConfig: Record<UserStatus, { label: string; icon: string; class: string }> = {
   PENDING: { label: 'En attente', icon: 'fa-solid fa-hourglass-half', class: 'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-400' },
   ACTIVE: { label: 'Actif', icon: 'fa-solid fa-check-circle', class: 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400' },
   BANNED: { label: 'Banni', icon: 'fa-solid fa-ban', class: 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-400' },

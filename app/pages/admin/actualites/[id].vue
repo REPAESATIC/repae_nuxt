@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { NewsItem, CategoryItem } from '~/composables/useNewsApi'
+import type { NewsItem, CategoryItem, PublicationStatus } from '~/composables/useNewsApi'
 import type { ImageVariants } from '~/types/image'
 
 definePageMeta({
@@ -26,13 +26,14 @@ const form = reactive({
   content: '',
   summary: '',
   categoryId: '',
-  status: 'DRAFT' as 'DRAFT' | 'PUBLISHED' | 'ARCHIVED',
+  status: 'DRAFT' as PublicationStatus,
 })
 
 const statusOptions = [
   { value: 'DRAFT', label: 'Brouillon', icon: 'fa-solid fa-file-pen', class: 'border-yellow-500 bg-yellow-50 dark:bg-yellow-500/10 text-yellow-600 dark:text-yellow-400' },
   { value: 'PUBLISHED', label: 'Publié', icon: 'fa-solid fa-globe', class: 'border-green-500 bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400' },
   { value: 'ARCHIVED', label: 'Archivé', icon: 'fa-solid fa-box-archive', class: 'border-gray-500 bg-gray-50 dark:bg-gray-500/10 text-gray-600 dark:text-gray-400' },
+  { value: 'FINISHED', label: 'Terminé', icon: 'fa-solid fa-check-circle', class: 'border-repae-blue-500 bg-repae-blue-50 dark:bg-repae-blue-500/10 text-repae-blue-600 dark:text-repae-blue-400' },
 ] as const
 
 const rawImageFile = ref<File | null>(null)
@@ -203,6 +204,7 @@ const statusConfig: Record<string, { label: string; class: string }> = {
   DRAFT: { label: 'Brouillon', class: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-500/15 dark:text-yellow-400' },
   PUBLISHED: { label: 'Publié', class: 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400' },
   ARCHIVED: { label: 'Archivé', class: 'bg-gray-100 text-gray-600 dark:bg-gray-500/15 dark:text-gray-400' },
+  FINISHED: { label: 'Terminé', class: 'bg-gray-100 text-gray-600 dark:bg-gray-500/15 dark:text-gray-400' },
 }
 
 // Cleanup
@@ -453,7 +455,7 @@ onUnmounted(() => {
           <label class="block text-sm font-semibold font-brand text-repae-gray-900 dark:text-white mb-3">
             Statut de publication
           </label>
-          <div class="flex gap-3 mb-6">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
             <button
               v-for="opt in statusOptions"
               :key="opt.value"

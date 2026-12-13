@@ -1,6 +1,16 @@
 <script setup lang="ts">
-import type { CurrentEntreprise } from '~/data/admin/entreprises'
-import { getEntreprisesPaginated, secteursActivite, entreprisesMock } from '~/data/admin/entreprises'
+import type { CompanySector, CompanySize, PartnerCompany } from '~/types/company'
+import type { LoyaltyTier } from '~/types/loyalty'
+import { getPartnerCompaniesPaginated, partnerCompaniesMock } from '~/data/admin/entreprises'
+import { findLoyaltyAccountByCompanyId, getLoyaltyTier } from '~/data/espace-entreprises/fidelite'
+import {
+  COMPANY_SECTORS,
+  COMPANY_SIZES,
+  companySectorConfig,
+  companySizeConfig,
+  companyVerificationConfig,
+} from '~/utils/company-labels'
+import { loyaltyTierConfig } from '~/utils/loyalty-labels'
 
 definePageMeta({
   layout: 'admin',
@@ -9,15 +19,15 @@ definePageMeta({
 const toast = useToast()
 
 // State
-const entreprises = ref<CurrentEntreprise[]>([])
+const companies = ref<PartnerCompany[]>([])
 const total = ref(0)
 const page = ref(1)
 const limit = ref(20)
 const loading = ref(true)
 const searchQuery = ref('')
 const verifiedFilter = ref<'' | 'true' | 'false'>('')
-const tailleFilter = ref('')
-const secteurFilter = ref('')
+const sizeFilter = ref<'' | CompanySize>('')
+const sectorFilter = ref<'' | CompanySector>('')
 
 // Verify action
 const verifying = ref<string | null>(null)
@@ -26,19 +36,19 @@ const verifying = ref<string | null>(null)
 const totalPages = computed(() => Math.ceil(total.value / limit.value))
 
 // Fetch data (mock)
-const loadEntreprises = async () => {
+const loadCompanies = async () => {
   loading.value = true
   try {
     await new Promise(resolve => setTimeout(resolve, 300))
-    const result = getEntreprisesPaginated({
+    const result = getPartnerCompaniesPaginated({
       search: searchQuery.value || undefined,
-      verifie: verifiedFilter.value === '' ? undefined : verifiedFilter.value === 'true',
-      taille: tailleFilter.value || undefined,
-      secteur: secteurFilter.value || undefined,
+      isVerified: verifiedFilter.value === '' ? undefined : verifiedFilter.value === 'true',
+      size: sizeFilter.value || undefined,
+      sector: sectorFilter.value || undefined,
       page: page.value,
       limit: limit.value,
     })
-    entreprises.value = result.data
+    companies.value = result.data
     total.value = result.total
   } catch {
     toast.error('Erreur de chargement', 'Impossible de charger les entreprises.')
@@ -48,30 +58,33 @@ const loadEntreprises = async () => {
 }
 
 // Watchers
-watch([searchQuery, verifiedFilter, tailleFilter, secteurFilter], () => {
+watch([searchQuery, verifiedFilter, sizeFilter, sectorFilter], () => {
   page.value = 1
-  loadEntreprises()
+  loadCompanies()
 })
 
-watch(page, () => loadEntreprises())
+watch(page, () => loadCompanies())
 
 // Init
 onMounted(() => {
-  loadEntreprises()
+  loadCompanies()
 })
 
 // Actions
-const handleVerify = async (item: CurrentEntreprise) => {
+const handleVerify = async (item: PartnerCompany) => {
   verifying.value = item.id
   try {
     await new Promise(resolve => setTimeout(resolve, 500))
-    const found = entreprisesMock.find(e => e.id === item.id)
-    if (found) found.verifie = !found.verifie
+    const found = partnerCompaniesMock.find(c => c.id === item.id)
+    if (found) {
+      found.isVerified = !found.isVerified
+      found.updatedAt = new Date().toISOString()
+    }
     toast.success(
-      found?.verifie ? 'Entreprise vérifiée' : 'Vérification retirée',
-      `${item.nom} a été ${found?.verifie ? 'vérifiée' : 'dévérifiée'} avec succès.`,
+      found?.isVerified ? 'Entreprise vérifiée' : 'Vérification retirée',
+      `${item.name} a été ${found?.isVerified ? 'vérifiée' : 'dévérifiée'} avec succès.`,
     )
-    await loadEntreprises()
+    await loadCompanies()
   } catch {
     toast.error('Erreur', 'Impossible de modifier le statut de vérification.')
   } finally {
@@ -80,23 +93,9 @@ const handleVerify = async (item: CurrentEntreprise) => {
 }
 
 // Helpers
-const verifiedConfig: Record<string, { label: string; class: string }> = {
-  true: { label: 'Vérifiée', class: 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400' },
-  false: { label: 'Non vérifiée', class: 'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-400' },
-}
-
-const tailleConfig: Record<string, { label: string; class: string }> = {
-  startup: { label: 'Startup', class: 'bg-purple-100 text-purple-700 dark:bg-purple-500/15 dark:text-purple-400' },
-  pme: { label: 'PME', class: 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-400' },
-  grande_entreprise: { label: 'Grande entreprise', class: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-400' },
-}
-
-const badgeConfig: Record<string, { label: string; icon: string; class: string }> = {
-  bronze: { label: 'Bronze', icon: 'fa-solid fa-medal', class: 'text-amber-600 dark:text-amber-400' },
-  silver: { label: 'Silver', icon: 'fa-solid fa-medal', class: 'text-gray-500 dark:text-gray-300' },
-  gold: { label: 'Gold', icon: 'fa-solid fa-crown', class: 'text-yellow-500 dark:text-yellow-400' },
-  platinum: { label: 'Platinum', icon: 'fa-solid fa-gem', class: 'text-purple-500 dark:text-purple-400' },
-}
+/** Palier de fidélité déduit du solde de points (Bronze sans compte de fidélité). */
+const tierOf = (item: PartnerCompany): LoyaltyTier =>
+  getLoyaltyTier(findLoyaltyAccountByCompanyId(item.id)?.pointsBalance ?? 0)
 
 const formatDate = (date: string) => {
   return new Date(date).toLocaleDateString('fr-FR', {
@@ -156,23 +155,23 @@ const formatDate = (date: string) => {
 
       <!-- Taille filter -->
       <select
-        v-model="tailleFilter"
+        v-model="sizeFilter"
         class="px-4 py-2.5 rounded-xl bg-white dark:bg-repae-gray-800 border border-gray-200 dark:border-repae-gray-700 text-sm text-repae-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 cursor-pointer"
       >
         <option value="">Toutes les tailles</option>
-        <option value="startup">Startup</option>
-        <option value="pme">PME</option>
-        <option value="grande_entreprise">Grande entreprise</option>
+        <option v-for="size in COMPANY_SIZES" :key="size" :value="size">
+          {{ companySizeConfig[size].label }}
+        </option>
       </select>
 
       <!-- Secteur filter -->
       <select
-        v-model="secteurFilter"
+        v-model="sectorFilter"
         class="px-4 py-2.5 rounded-xl bg-white dark:bg-repae-gray-800 border border-gray-200 dark:border-repae-gray-700 text-sm text-repae-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-repae-blue-500/30 focus:border-repae-blue-500 cursor-pointer"
       >
         <option value="">Tous les secteurs</option>
-        <option v-for="secteur in secteursActivite" :key="secteur" :value="secteur">
-          {{ secteur }}
+        <option v-for="sector in COMPANY_SECTORS" :key="sector" :value="sector">
+          {{ companySectorConfig[sector].label }}
         </option>
       </select>
     </div>
@@ -184,7 +183,7 @@ const formatDate = (date: string) => {
 
     <!-- Empty state -->
     <div
-      v-else-if="entreprises.length === 0"
+      v-else-if="companies.length === 0"
       class="text-center py-20 bg-white dark:bg-repae-gray-800 rounded-2xl border border-gray-200 dark:border-repae-gray-700"
     >
       <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-repae-blue-100 dark:bg-repae-blue-500/15 flex items-center justify-center">
@@ -194,10 +193,10 @@ const formatDate = (date: string) => {
         Aucune entreprise
       </h3>
       <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400 mb-4">
-        {{ searchQuery || verifiedFilter || tailleFilter || secteurFilter ? 'Aucun résultat pour ces filtres.' : 'Aucune entreprise partenaire enregistrée pour le moment.' }}
+        {{ searchQuery || verifiedFilter || sizeFilter || sectorFilter ? 'Aucun résultat pour ces filtres.' : 'Aucune entreprise partenaire enregistrée pour le moment.' }}
       </p>
       <NuxtLink
-        v-if="!searchQuery && !verifiedFilter && !tailleFilter && !secteurFilter"
+        v-if="!searchQuery && !verifiedFilter && !sizeFilter && !sectorFilter"
         to="/admin/entreprises/creer"
         class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-repae-blue-500 hover:bg-repae-blue-600 text-white font-semibold font-brand text-sm transition-colors cursor-pointer"
       >
@@ -235,7 +234,7 @@ const formatDate = (date: string) => {
           </thead>
           <tbody class="divide-y divide-gray-100 dark:divide-repae-gray-700/50">
             <tr
-              v-for="item in entreprises"
+              v-for="item in companies"
               :key="item.id"
               class="hover:bg-gray-50 dark:hover:bg-repae-gray-700/30 transition-colors"
             >
@@ -243,9 +242,9 @@ const formatDate = (date: string) => {
               <td class="px-6 py-4">
                 <div class="flex items-center gap-3">
                   <div
-                    v-if="item.logo_url"
+                    v-if="item.logoUrl"
                     class="w-10 h-10 rounded-full bg-cover bg-center shrink-0 hidden sm:block"
-                    :style="{ backgroundImage: `url(${item.logo_url})` }"
+                    :style="{ backgroundImage: `url(${item.logoUrl})` }"
                   />
                   <div
                     v-else
@@ -255,10 +254,10 @@ const formatDate = (date: string) => {
                   </div>
                   <div class="min-w-0">
                     <p class="text-sm font-semibold font-brand text-repae-gray-900 dark:text-white truncate max-w-xs">
-                      {{ item.nom }}
+                      {{ item.name }}
                     </p>
                     <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400 truncate max-w-xs mt-0.5">
-                      {{ item.email_contact }}
+                      {{ item.contactEmail }}
                     </p>
                   </div>
                 </div>
@@ -267,7 +266,7 @@ const formatDate = (date: string) => {
               <!-- Secteur -->
               <td class="px-6 py-4 hidden md:table-cell">
                 <span class="text-sm text-repae-gray-600 dark:text-repae-gray-300">
-                  {{ item.secteur_activite }}
+                  {{ companySectorConfig[item.sector].label }}
                 </span>
               </td>
 
@@ -276,10 +275,10 @@ const formatDate = (date: string) => {
                 <span
                   :class="[
                     'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold',
-                    tailleConfig[item.taille]?.class || ''
+                    companySizeConfig[item.size].color
                   ]"
                 >
-                  {{ tailleConfig[item.taille]?.label || item.taille }}
+                  {{ companySizeConfig[item.size].label }}
                 </span>
               </td>
 
@@ -288,10 +287,10 @@ const formatDate = (date: string) => {
                 <span
                   :class="[
                     'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold',
-                    verifiedConfig[String(item.verifie)]?.class || ''
+                    companyVerificationConfig[item.isVerified ? 'true' : 'false'].color
                   ]"
                 >
-                  {{ verifiedConfig[String(item.verifie)]?.label || '-' }}
+                  {{ companyVerificationConfig[item.isVerified ? 'true' : 'false'].label }}
                 </span>
               </td>
 
@@ -299,11 +298,11 @@ const formatDate = (date: string) => {
               <td class="px-6 py-4 hidden lg:table-cell">
                 <div class="flex items-center gap-1.5">
                   <font-awesome-icon
-                    :icon="badgeConfig[item.badge_recruteur]?.icon || 'fa-solid fa-medal'"
-                    :class="['text-sm', badgeConfig[item.badge_recruteur]?.class || '']"
+                    :icon="loyaltyTierConfig[tierOf(item)].icon"
+                    :class="['text-sm', loyaltyTierConfig[tierOf(item)].iconColor]"
                   />
                   <span class="text-sm text-repae-gray-600 dark:text-repae-gray-300">
-                    {{ badgeConfig[item.badge_recruteur]?.label || item.badge_recruteur }}
+                    {{ loyaltyTierConfig[tierOf(item)].label }}
                   </span>
                 </div>
               </td>
@@ -311,7 +310,7 @@ const formatDate = (date: string) => {
               <!-- Date -->
               <td class="px-6 py-4 hidden lg:table-cell">
                 <span class="text-sm text-repae-gray-500 dark:text-repae-gray-400">
-                  {{ formatDate(item.date_creation) }}
+                  {{ formatDate(item.createdAt) }}
                 </span>
               </td>
 
@@ -329,17 +328,17 @@ const formatDate = (date: string) => {
                     :disabled="verifying === item.id"
                     :class="[
                       'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer',
-                      item.verifie
+                      item.isVerified
                         ? 'text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-500/10'
                         : 'text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-500/10'
                     ]"
                     @click="handleVerify(item)"
                   >
                     <font-awesome-icon
-                      :icon="verifying === item.id ? 'fa-solid fa-spinner' : (item.verifie ? 'fa-solid fa-times-circle' : 'fa-solid fa-check-circle')"
+                      :icon="verifying === item.id ? 'fa-solid fa-spinner' : (item.isVerified ? 'fa-solid fa-times-circle' : 'fa-solid fa-check-circle')"
                       :class="{ 'animate-spin': verifying === item.id }"
                     />
-                    {{ item.verifie ? 'Dévérifier' : 'Vérifier' }}
+                    {{ item.isVerified ? 'Dévérifier' : 'Vérifier' }}
                   </button>
                 </div>
               </td>

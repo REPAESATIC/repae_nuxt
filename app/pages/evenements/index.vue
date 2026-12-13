@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { EventItem } from '~/composables/useEventsApi'
+import { getEventDisplayStatus as getDisplayStatus } from '~/utils/event-status'
 import type { CategoryItem } from '~/composables/useNewsApi'
 
 useHead({
@@ -36,24 +37,32 @@ const getCategoryName = (categoryId: string) => {
   return categories.value.find(c => c.id === categoryId)?.name || ''
 }
 
-const getCategoryBadgeClass = (categoryId: string) => {
-  const cat = categories.value.find(c => c.id === categoryId)
-  if (!cat) return 'bg-gray-500/10 text-gray-600'
-  return `bg-[${cat.bgHexColor}]/10 text-[${cat.hexColor}]`
+// Couleurs de catégorie : une classe Tailwind construite à l'exécution (`bg-[${hex}]`)
+// n'est jamais générée par le compilateur. On pose donc les couleurs en variables CSS
+// sur la racine de la carte (attribut `style` transmis par Vue) et le badge les lit via
+// des classes statiques `bg-(--event-category-bg)` / `text-(--event-category-text)`.
+// Paire de couleurs identique à l'aperçu de l'admin : fond = bgHexColor, texte = hexColor.
+const findCategory = (categoryId: string) => categories.value.find(c => c.id === categoryId)
+
+const getCategoryStyle = (categoryId: string): Record<string, string> | undefined => {
+  const cat = findCategory(categoryId)
+  if (!cat) return undefined
+  return {
+    '--event-category-bg': cat.bgHexColor,
+    '--event-category-text': cat.hexColor,
+  }
 }
 
-// Event display status helper
-const getDisplayStatus = (event: EventItem): 'completed' | 'ongoing' | 'upcoming' => {
-  if (event.status === 'ARCHIVED') return 'completed'
-  const eventDate = new Date(event.eventDate)
-  const now = new Date()
-  const dayAfter = new Date(eventDate.getTime() + 24 * 60 * 60 * 1000)
-  if (now > dayAfter) return 'completed'
-  if (now >= eventDate && now <= dayAfter) return 'ongoing'
-  return 'upcoming'
-}
+// Le badge de la carte « À la une » impose `text-white` : la couleur de texte passe en `!`.
+const getTrendingBadgeClass = (categoryId: string) =>
+  findCategory(categoryId) ? 'bg-(--event-category-bg) text-(--event-category-text)!' : 'bg-gray-500'
 
-// Published events only (DRAFT et ARCHIVED exclus, par securite cote client)
+const getCategoryBadgeClass = (categoryId: string) =>
+  findCategory(categoryId)
+    ? 'bg-(--event-category-bg) text-(--event-category-text)'
+    : 'bg-gray-500/10 text-gray-600 dark:text-gray-400'
+
+// Événements publiés uniquement (DRAFT, ARCHIVED et FINISHED exclus, par sécurité côté client)
 const publishedEvents = computed(() =>
   events.value.filter(e => e.status === 'PUBLISHED')
 )
@@ -124,7 +133,8 @@ const totalCount = computed(() => publishedEvents.value.length)
               :key="event.id"
               :event="event"
               :category-name="getCategoryName(event.categoryId)"
-              :category-color="categories.find(c => c.id === event.categoryId)?.bgHexColor ? `bg-[${categories.find(c => c.id === event.categoryId)!.bgHexColor}]` : 'bg-gray-500'"
+              :category-color="getTrendingBadgeClass(event.categoryId)"
+              :style="getCategoryStyle(event.categoryId)"
             />
           </div>
         </div>
@@ -151,6 +161,7 @@ const totalCount = computed(() => publishedEvents.value.length)
                   :event="event"
                   :category-name="getCategoryName(event.categoryId)"
                   :category-badge-class="getCategoryBadgeClass(event.categoryId)"
+                  :style="getCategoryStyle(event.categoryId)"
                 />
               </div>
             </div>

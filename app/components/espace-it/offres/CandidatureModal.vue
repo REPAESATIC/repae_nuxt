@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import type { Offre } from '~/data/espace-it/offres'
-import { currentUser } from '~/data/espace-it/current-user'
+import type { JobOffer } from '~/types/job'
 
 const props = defineProps<{
   show: boolean
-  offre: Offre
+  offre: JobOffer
 }>()
+
+// Alumni connecté (identity-service, GET /alumnis/my) — peut être null tant que le profil n'est pas chargé
+const { alumni } = useItUser()
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -13,17 +15,17 @@ const emit = defineEmits<{
 
 // Form state
 const form = reactive({
-  message: '',
-  cv: null as File | null,
-  lettre_motivation: null as File | null,
-  accepte_conditions: false
+  coverMessage: '',
+  cvFile: null as File | null,
+  coverLetterFile: null as File | null,
+  isTermsAccepted: false
 })
 
 // Form validation
 const errors = reactive({
-  message: '',
-  cv: '',
-  accepte_conditions: ''
+  coverMessage: '',
+  cvFile: '',
+  isTermsAccepted: ''
 })
 
 // Submission state
@@ -38,26 +40,26 @@ const lettreInput = ref<HTMLInputElement>()
 const handleCvSelect = (event: Event) => {
   const target = event.target as HTMLInputElement
   if (target.files && target.files[0]) {
-    form.cv = target.files[0]
-    errors.cv = ''
+    form.cvFile = target.files[0]
+    errors.cvFile = ''
   }
 }
 
 const handleLettreSelect = (event: Event) => {
   const target = event.target as HTMLInputElement
   if (target.files && target.files[0]) {
-    form.lettre_motivation = target.files[0]
+    form.coverLetterFile = target.files[0]
   }
 }
 
 // Remove file
 const removeCv = () => {
-  form.cv = null
+  form.cvFile = null
   if (cvInput.value) cvInput.value.value = ''
 }
 
 const removeLettre = () => {
-  form.lettre_motivation = null
+  form.coverLetterFile = null
   if (lettreInput.value) lettreInput.value.value = ''
 }
 
@@ -66,25 +68,25 @@ const validateForm = (): boolean => {
   let isValid = true
 
   // Reset errors
-  errors.message = ''
-  errors.cv = ''
-  errors.accepte_conditions = ''
+  errors.coverMessage = ''
+  errors.cvFile = ''
+  errors.isTermsAccepted = ''
 
-  if (!form.message.trim()) {
-    errors.message = 'Veuillez saisir un message de motivation'
+  if (!form.coverMessage.trim()) {
+    errors.coverMessage = 'Veuillez saisir un message de motivation'
     isValid = false
-  } else if (form.message.trim().length < 50) {
-    errors.message = 'Le message doit contenir au moins 50 caractères'
-    isValid = false
-  }
-
-  if (!form.cv) {
-    errors.cv = 'Veuillez joindre votre CV'
+  } else if (form.coverMessage.trim().length < 50) {
+    errors.coverMessage = 'Le message doit contenir au moins 50 caractères'
     isValid = false
   }
 
-  if (!form.accepte_conditions) {
-    errors.accepte_conditions = 'Vous devez accepter les conditions'
+  if (!form.cvFile) {
+    errors.cvFile = 'Veuillez joindre votre CV'
+    isValid = false
+  }
+
+  if (!form.isTermsAccepted) {
+    errors.isTermsAccepted = 'Vous devez accepter les conditions'
     isValid = false
   }
 
@@ -107,13 +109,13 @@ const submitCandidature = async () => {
 // Close and reset
 const closeModal = () => {
   if (!isSubmitting.value) {
-    form.message = ''
-    form.cv = null
-    form.lettre_motivation = null
-    form.accepte_conditions = false
-    errors.message = ''
-    errors.cv = ''
-    errors.accepte_conditions = ''
+    form.coverMessage = ''
+    form.cvFile = null
+    form.coverLetterFile = null
+    form.isTermsAccepted = false
+    errors.coverMessage = ''
+    errors.cvFile = ''
+    errors.isTermsAccepted = ''
     isSubmitted.value = false
     emit('close')
   }
@@ -158,10 +160,10 @@ const formatFileSize = (bytes: number): string => {
               Candidature envoyée !
             </h2>
             <p class="text-repae-gray-600 dark:text-repae-gray-400 mb-6">
-              Votre candidature pour le poste de <strong>{{ offre.titre }}</strong> chez <strong>{{ offre.entreprise.nom }}</strong> a bien été envoyée.
+              Votre candidature pour le poste de <strong>{{ offre.title }}</strong> chez <strong>{{ offre.company.name }}</strong> a bien été envoyée.
             </p>
-            <p class="text-sm text-repae-gray-500 dark:text-repae-gray-500 mb-8">
-              Vous recevrez une confirmation par email à <strong>{{ currentUser.email }}</strong>
+            <p v-if="alumni?.email" class="text-sm text-repae-gray-500 dark:text-repae-gray-500 mb-8">
+              Vous recevrez une confirmation par email à <strong>{{ alumni.email }}</strong>
             </p>
             <button
               class="px-6 py-3 bg-repae-blue-500 hover:bg-repae-blue-600 text-white font-medium font-brand rounded-xl transition-colors cursor-pointer"
@@ -180,7 +182,7 @@ const formatFileSize = (bytes: number): string => {
                   Postuler à cette offre
                 </h2>
                 <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400">
-                  {{ offre.titre }} - {{ offre.entreprise.nom }}
+                  {{ offre.title }} - {{ offre.company.name }}
                 </p>
               </div>
               <button
@@ -194,22 +196,29 @@ const formatFileSize = (bytes: number): string => {
             <!-- Body -->
             <div class="p-6 overflow-y-auto max-h-[calc(90vh-180px)]">
               <!-- Profil récap -->
-              <div class="mb-6 p-4 bg-gray-50 dark:bg-repae-gray-900 rounded-xl">
+              <div v-if="alumni" class="mb-6 p-4 bg-gray-50 dark:bg-repae-gray-900 rounded-xl">
                 <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400 mb-2">
                   Vous postulez en tant que :
                 </p>
                 <div class="flex items-center gap-3">
                   <img
-                    :src="currentUser.photo_url"
-                    :alt="`${currentUser.prenom} ${currentUser.nom}`"
+                    v-if="alumni.photoUrl"
+                    :src="alumni.photoUrl"
+                    :alt="`${alumni.firstName} ${alumni.lastName}`"
                     class="w-10 h-10 rounded-full object-cover"
                   />
+                  <div
+                    v-else
+                    class="w-10 h-10 rounded-full bg-repae-blue-100 dark:bg-repae-blue-500/20 flex items-center justify-center text-repae-blue-600 dark:text-repae-blue-400"
+                  >
+                    <font-awesome-icon icon="fa-solid fa-user" />
+                  </div>
                   <div>
                     <p class="font-medium font-brand text-repae-gray-900 dark:text-white">
-                      {{ currentUser.prenom }} {{ currentUser.nom }}
+                      {{ alumni.firstName }} {{ alumni.lastName }}
                     </p>
-                    <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400">
-                      {{ currentUser.poste_actuel }}
+                    <p v-if="alumni.degree" class="text-sm text-repae-gray-500 dark:text-repae-gray-400">
+                      {{ alumni.degree }}
                     </p>
                   </div>
                 </div>
@@ -221,19 +230,19 @@ const formatFileSize = (bytes: number): string => {
                   Message de motivation <span class="text-red-500">*</span>
                 </label>
                 <textarea
-                  v-model="form.message"
+                  v-model="form.coverMessage"
                   rows="5"
                   placeholder="Expliquez pourquoi vous êtes intéressé par ce poste et ce que vous pouvez apporter à l'entreprise..."
                   :class="[
                     'w-full px-4 py-3 bg-gray-50 dark:bg-repae-gray-900 border rounded-xl text-sm text-repae-gray-900 dark:text-white placeholder-repae-gray-400 focus:outline-none focus:ring-2 focus:ring-repae-blue-500/20 focus:border-repae-blue-500 transition-colors resize-none',
-                    errors.message ? 'border-red-500' : 'border-gray-200 dark:border-repae-gray-700'
+                    errors.coverMessage ? 'border-red-500' : 'border-gray-200 dark:border-repae-gray-700'
                   ]"
                 />
-                <p v-if="errors.message" class="mt-1 text-sm text-red-500">
-                  {{ errors.message }}
+                <p v-if="errors.coverMessage" class="mt-1 text-sm text-red-500">
+                  {{ errors.coverMessage }}
                 </p>
                 <p class="mt-1 text-xs text-repae-gray-400">
-                  {{ form.message.length }} caractère(s) - minimum 50
+                  {{ form.coverMessage.length }} caractère(s) - minimum 50
                 </p>
               </div>
 
@@ -245,17 +254,17 @@ const formatFileSize = (bytes: number): string => {
 
                 <!-- File selected -->
                 <div
-                  v-if="form.cv"
+                  v-if="form.cvFile"
                   class="flex items-center justify-between p-3 bg-green-50 dark:bg-green-500/10 border border-green-200 dark:border-green-500/30 rounded-xl"
                 >
                   <div class="flex items-center gap-3">
                     <font-awesome-icon icon="fa-solid fa-file-alt" class="text-green-500" />
                     <div>
                       <p class="text-sm font-medium text-repae-gray-900 dark:text-white">
-                        {{ form.cv.name }}
+                        {{ form.cvFile.name }}
                       </p>
                       <p class="text-xs text-repae-gray-500">
-                        {{ formatFileSize(form.cv.size) }}
+                        {{ formatFileSize(form.cvFile.size) }}
                       </p>
                     </div>
                   </div>
@@ -272,7 +281,7 @@ const formatFileSize = (bytes: number): string => {
                   v-else
                   :class="[
                     'border-2 border-dashed rounded-xl p-6 text-center transition-colors cursor-pointer hover:border-repae-blue-400 hover:bg-repae-blue-50/50 dark:hover:bg-repae-blue-500/5',
-                    errors.cv ? 'border-red-500' : 'border-gray-300 dark:border-repae-gray-600'
+                    errors.cvFile ? 'border-red-500' : 'border-gray-300 dark:border-repae-gray-600'
                   ]"
                   @click="cvInput?.click()"
                 >
@@ -291,8 +300,8 @@ const formatFileSize = (bytes: number): string => {
                   class="hidden"
                   @change="handleCvSelect"
                 />
-                <p v-if="errors.cv" class="mt-1 text-sm text-red-500">
-                  {{ errors.cv }}
+                <p v-if="errors.cvFile" class="mt-1 text-sm text-red-500">
+                  {{ errors.cvFile }}
                 </p>
               </div>
 
@@ -304,17 +313,17 @@ const formatFileSize = (bytes: number): string => {
 
                 <!-- File selected -->
                 <div
-                  v-if="form.lettre_motivation"
+                  v-if="form.coverLetterFile"
                   class="flex items-center justify-between p-3 bg-green-50 dark:bg-green-500/10 border border-green-200 dark:border-green-500/30 rounded-xl"
                 >
                   <div class="flex items-center gap-3">
                     <font-awesome-icon icon="fa-solid fa-file-alt" class="text-green-500" />
                     <div>
                       <p class="text-sm font-medium text-repae-gray-900 dark:text-white">
-                        {{ form.lettre_motivation.name }}
+                        {{ form.coverLetterFile.name }}
                       </p>
                       <p class="text-xs text-repae-gray-500">
-                        {{ formatFileSize(form.lettre_motivation.size) }}
+                        {{ formatFileSize(form.coverLetterFile.size) }}
                       </p>
                     </div>
                   </div>
@@ -350,16 +359,16 @@ const formatFileSize = (bytes: number): string => {
               <div class="mb-6">
                 <label class="flex items-start gap-3 cursor-pointer">
                   <input
-                    v-model="form.accepte_conditions"
+                    v-model="form.isTermsAccepted"
                     type="checkbox"
                     class="mt-0.5 w-4 h-4 rounded border-gray-300 text-repae-blue-500 focus:ring-repae-blue-500 cursor-pointer"
                   />
                   <span class="text-sm text-repae-gray-600 dark:text-repae-gray-400">
-                    J'accepte que mes informations soient transmises à <strong>{{ offre.entreprise.nom }}</strong> dans le cadre de cette candidature. <span class="text-red-500">*</span>
+                    J'accepte que mes informations soient transmises à <strong>{{ offre.company.name }}</strong> dans le cadre de cette candidature. <span class="text-red-500">*</span>
                   </span>
                 </label>
-                <p v-if="errors.accepte_conditions" class="mt-1 text-sm text-red-500 ml-7">
-                  {{ errors.accepte_conditions }}
+                <p v-if="errors.isTermsAccepted" class="mt-1 text-sm text-red-500 ml-7">
+                  {{ errors.isTermsAccepted }}
                 </p>
               </div>
             </div>

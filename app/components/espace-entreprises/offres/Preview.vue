@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import type { OffreEmploi } from '~/data/espace-entreprises/offres-emploi'
-import { contratConfig, remoteConfig } from '~/data/espace-entreprises/offres-emploi'
-import { experienceConfig } from '~/data/espace-it/offres'
-import { currentEntreprise } from '~/data/espace-entreprises/current-entreprise'
+import type { JobOffer } from '~/types/job'
+import { contractTypeConfig } from '~/utils/labels'
+import { educationLevelConfig, experienceLevelConfig, formatSalary, workModeConfig } from '~/utils/job-labels'
+import { companySectorConfig } from '~/utils/company-labels'
+import { currentCompany } from '~/data/espace-entreprises/current-entreprise'
 
 const props = defineProps<{
-  offre: OffreEmploi
+  offre: JobOffer
   isModal?: boolean
 }>()
 
@@ -15,14 +16,7 @@ const emit = defineEmits<{
   (e: 'edit', id: string): void
 }>()
 
-const formatSalaire = (min?: number, max?: number, devise?: string) => {
-  if (!min && !max) return null
-  if (min && max) {
-    return `${min.toLocaleString()} - ${max.toLocaleString()} ${devise}`
-  }
-  if (min) return `A partir de ${min.toLocaleString()} ${devise}`
-  return `Jusqu'a ${max?.toLocaleString()} ${devise}`
-}
+const salary = computed(() => formatSalary(props.offre))
 
 const formatDate = (dateStr: string) => {
   return new Date(dateStr).toLocaleDateString('fr-FR', {
@@ -38,7 +32,7 @@ const formatDate = (dateStr: string) => {
     <!-- Modal header (only if modal) -->
     <div v-if="isModal" class="sticky top-0 bg-white dark:bg-repae-gray-800 border-b border-gray-200 dark:border-repae-gray-700 p-4 flex items-center justify-between z-10">
       <h3 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white">
-        Apercu de l'offre
+        Aperçu de l'offre
       </h3>
       <button
         type="button"
@@ -53,22 +47,22 @@ const formatDate = (dateStr: string) => {
       <!-- Enterprise info banner -->
       <div class="flex items-center gap-4 p-4 bg-gray-50 dark:bg-repae-gray-900 rounded-xl">
         <img
-          :src="currentEntreprise.logo_url"
-          :alt="currentEntreprise.nom"
+          :src="currentCompany.logoUrl ?? undefined"
+          :alt="currentCompany.name"
           class="w-14 h-14 rounded-xl object-cover"
         />
         <div>
           <h4 class="font-semibold font-brand text-repae-gray-900 dark:text-white">
-            {{ currentEntreprise.nom }}
+            {{ currentCompany.name }}
           </h4>
           <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400">
-            {{ currentEntreprise.secteur_activite }}
+            {{ companySectorConfig[currentCompany.sector].label }}
           </p>
         </div>
-        <div v-if="currentEntreprise.verifie" class="ml-auto">
+        <div v-if="currentCompany.isVerified" class="ml-auto">
           <span class="flex items-center gap-1.5 px-3 py-1 bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-full text-xs font-medium">
             <font-awesome-icon icon="fa-solid fa-check-circle" />
-            Entreprise verifiee
+            Entreprise vérifiée
           </span>
         </div>
       </div>
@@ -76,16 +70,16 @@ const formatDate = (dateStr: string) => {
       <!-- Job header -->
       <div>
         <div class="flex items-center gap-2 flex-wrap mb-3">
-          <EspaceEntreprisesOffresStatusBadge :statut="offre.statut" show-icon />
-          <span :class="['px-2.5 py-1 rounded-full text-xs font-medium', contratConfig[offre.type_contrat].color]">
-            {{ contratConfig[offre.type_contrat].label }}
+          <EspaceEntreprisesOffresStatusBadge :status="offre.status" show-icon />
+          <span :class="['px-2.5 py-1 rounded-full text-xs font-medium', contractTypeConfig[offre.contractType].color]">
+            {{ contractTypeConfig[offre.contractType].label }}
           </span>
-          <span class="px-2.5 py-1 bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-400 rounded-full text-xs font-medium">
-            {{ experienceConfig[offre.niveau_experience].label }}
+          <span v-if="offre.experienceLevel" class="px-2.5 py-1 bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-400 rounded-full text-xs font-medium">
+            {{ experienceLevelConfig[offre.experienceLevel].label }}
           </span>
         </div>
         <h2 class="text-2xl font-bold font-brand text-repae-gray-900 dark:text-white mb-2">
-          {{ offre.titre }}
+          {{ offre.title }}
         </h2>
       </div>
 
@@ -98,43 +92,43 @@ const formatDate = (dateStr: string) => {
           <div>
             <p class="text-xs text-repae-gray-400">Localisation</p>
             <p class="text-sm font-medium text-repae-gray-900 dark:text-white">
-              {{ offre.ville }}, {{ offre.pays }}
+              {{ offre.city }}, {{ offre.country }}
             </p>
           </div>
         </div>
 
         <div class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-repae-gray-900 rounded-xl">
           <div class="w-10 h-10 bg-blue-100 dark:bg-blue-500/20 rounded-lg flex items-center justify-center">
-            <font-awesome-icon :icon="remoteConfig[offre.mode_remote].icon" class="text-blue-500" />
+            <font-awesome-icon :icon="workModeConfig[offre.workMode].icon" class="text-blue-500" />
           </div>
           <div>
             <p class="text-xs text-repae-gray-400">Mode de travail</p>
             <p class="text-sm font-medium text-repae-gray-900 dark:text-white">
-              {{ remoteConfig[offre.mode_remote].label }}
+              {{ workModeConfig[offre.workMode].label }}
             </p>
           </div>
         </div>
 
-        <div v-if="formatSalaire(offre.salaire_min, offre.salaire_max, offre.devise)" class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-repae-gray-900 rounded-xl">
+        <div v-if="salary" class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-repae-gray-900 rounded-xl">
           <div class="w-10 h-10 bg-amber-100 dark:bg-amber-500/20 rounded-lg flex items-center justify-center">
             <font-awesome-icon icon="fa-solid fa-money-bill-wave" class="text-amber-500" />
           </div>
           <div>
             <p class="text-xs text-repae-gray-400">Salaire</p>
             <p class="text-sm font-medium text-repae-gray-900 dark:text-white">
-              {{ formatSalaire(offre.salaire_min, offre.salaire_max, offre.devise) }}
+              {{ salary }}
             </p>
           </div>
         </div>
 
-        <div class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-repae-gray-900 rounded-xl">
+        <div v-if="offre.requiredEducationLevel" class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-repae-gray-900 rounded-xl">
           <div class="w-10 h-10 bg-purple-100 dark:bg-purple-500/20 rounded-lg flex items-center justify-center">
             <font-awesome-icon icon="fa-solid fa-graduation-cap" class="text-purple-500" />
           </div>
           <div>
-            <p class="text-xs text-repae-gray-400">Niveau d'etudes</p>
+            <p class="text-xs text-repae-gray-400">Niveau d'études</p>
             <p class="text-sm font-medium text-repae-gray-900 dark:text-white">
-              {{ offre.niveau_etudes }}
+              {{ educationLevelConfig[offre.requiredEducationLevel].label }}
             </p>
           </div>
         </div>
@@ -151,14 +145,14 @@ const formatDate = (dateStr: string) => {
         </p>
       </div>
 
-      <!-- Profil recherche -->
-      <div>
+      <!-- Profil recherché -->
+      <div v-if="offre.candidateProfile">
         <h3 class="font-semibold font-brand text-repae-gray-900 dark:text-white mb-3 flex items-center gap-2">
           <font-awesome-icon icon="fa-solid fa-user-check" class="text-emerald-500" />
-          Profil recherche
+          Profil recherché
         </h3>
         <p class="text-repae-gray-600 dark:text-repae-gray-400 whitespace-pre-line leading-relaxed">
-          {{ offre.profil_recherche }}
+          {{ offre.candidateProfile }}
         </p>
       </div>
 
@@ -166,28 +160,28 @@ const formatDate = (dateStr: string) => {
       <div>
         <h3 class="font-semibold font-brand text-repae-gray-900 dark:text-white mb-3 flex items-center gap-2">
           <font-awesome-icon icon="fa-solid fa-code" class="text-emerald-500" />
-          Competences requises
+          Compétences requises
         </h3>
         <div class="flex flex-wrap gap-2">
           <span
-            v-for="comp in offre.competences_requises"
-            :key="comp"
+            v-for="skill in offre.requiredSkills"
+            :key="skill.id"
             class="px-3 py-1.5 bg-gray-100 dark:bg-repae-gray-700 text-repae-gray-700 dark:text-repae-gray-300 rounded-lg text-sm font-medium"
           >
-            {{ comp }}
+            {{ skill.name }}
           </span>
         </div>
       </div>
 
       <!-- Date info -->
       <div class="flex items-center gap-6 pt-4 border-t border-gray-200 dark:border-repae-gray-700 text-sm text-repae-gray-500 dark:text-repae-gray-400">
-        <span class="flex items-center gap-2">
+        <span v-if="offre.applicationDeadline" class="flex items-center gap-2">
           <font-awesome-icon icon="fa-solid fa-calendar" />
-          Date limite : {{ formatDate(offre.date_expiration) }}
+          Date limite : {{ formatDate(offre.applicationDeadline) }}
         </span>
-        <span v-if="offre.date_publication" class="flex items-center gap-2">
+        <span v-if="offre.publishedAt" class="flex items-center gap-2">
           <font-awesome-icon icon="fa-solid fa-clock" />
-          Publiee le {{ formatDate(offre.date_publication) }}
+          Publiée le {{ formatDate(offre.publishedAt) }}
         </span>
       </div>
     </div>
@@ -195,7 +189,7 @@ const formatDate = (dateStr: string) => {
     <!-- Actions footer -->
     <div v-if="isModal" class="sticky bottom-0 bg-white dark:bg-repae-gray-800 border-t border-gray-200 dark:border-repae-gray-700 p-4 flex flex-col sm:flex-row items-center gap-3">
       <button
-        v-if="offre.statut === 'brouillon'"
+        v-if="offre.status === 'DRAFT'"
         type="button"
         class="w-full sm:w-auto px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-medium font-brand transition-colors cursor-pointer flex items-center justify-center gap-2"
         @click="emit('publish', offre.id)"

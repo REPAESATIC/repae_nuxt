@@ -1,26 +1,28 @@
 <script setup lang="ts">
-import { disponibiliteConfig } from '@/data/espace-it/user-profile'
 import type { ImageVariants } from '~/types/image'
 
+// Champs nommés comme `AlumniItem` / `UpdateAlumniPayload` (chaînes vides au lieu de `undefined`
+// pour les v-model). `currentPosition` / `currentCompany` sont en lecture seule : dérivés de
+// l'expérience en cours, ils ne sont pas stockés sur l'alumni.
 interface ProfileFormData {
-  prenom: string
-  nom: string
+  firstName: string
+  lastName: string
   email: string
-  telephone: string
-  photo_url: string
-  cover_url: string
-  poste_actuel: string
-  entreprise_actuelle: string
+  phoneNumber: string
+  photoUrl: string
+  coverPicUrl: string
+  currentPosition: string
+  currentCompany: string
   countryId: string
-  ville: string
-  adresse: string
-  disponibilite: 'disponible' | 'en_poste' | 'ouvert_opportunites'
-  biographie: string
-  diplome: string
-  site_web: string
-  linkedin_url: string
-  twitter_url: string
-  github_url: string
+  city: string
+  address: string
+  isOpenToMentoring: boolean
+  bio: string
+  degree: string
+  portfolioUrl: string
+  linkedinUrl: string
+  xUrl: string
+  githubUrl: string
 }
 
 const props = defineProps<{
@@ -86,7 +88,7 @@ const removePhoto = () => {
     URL.revokeObjectURL(photoPreview.value)
     photoPreview.value = null
   }
-  props.formData.photo_url = ''
+  props.formData.photoUrl = ''
 }
 
 // ─── Cover handlers ────────────────────────────────────────────────────────────
@@ -125,12 +127,12 @@ const removeCover = () => {
     URL.revokeObjectURL(coverPreview.value)
     coverPreview.value = null
   }
-  props.formData.cover_url = ''
+  props.formData.coverPicUrl = ''
 }
 
 // Computed : image source effective (preview locale > URL existante)
-const effectivePhotoSrc = computed(() => photoPreview.value || props.formData.photo_url || '')
-const effectiveCoverSrc = computed(() => coverPreview.value || props.formData.cover_url || '')
+const effectivePhotoSrc = computed(() => photoPreview.value || props.formData.photoUrl || '')
+const effectiveCoverSrc = computed(() => coverPreview.value || props.formData.coverPicUrl || '')
 
 // Cleanup
 onUnmounted(() => {
@@ -146,23 +148,23 @@ const validateField = (field: keyof ProfileFormData): boolean => {
   errors[field] = ''
 
   switch (field) {
-    case 'prenom':
-    case 'nom':
+    case 'firstName':
+    case 'lastName':
       if (!props.formData[field].trim()) {
         errors[field] = 'Ce champ est requis'
         return false
       }
       break
-    case 'telephone':
-      if (!props.formData.telephone.trim()) {
-        errors.telephone = 'Le téléphone est requis'
+    case 'phoneNumber':
+      if (!props.formData.phoneNumber.trim()) {
+        errors.phoneNumber = 'Le téléphone est requis'
         return false
       }
       break
-    case 'linkedin_url':
-    case 'twitter_url':
-    case 'github_url':
-    case 'site_web':
+    case 'linkedinUrl':
+    case 'xUrl':
+    case 'githubUrl':
+    case 'portfolioUrl':
       if (props.formData[field] && !/^https?:\/\/.+/.test(props.formData[field])) {
         errors[field] = 'URL invalide (doit commencer par http:// ou https://)'
         return false
@@ -174,7 +176,7 @@ const validateField = (field: keyof ProfileFormData): boolean => {
 
 const validateForm = (): boolean => {
   let isValid = true
-  const fields: (keyof ProfileFormData)[] = ['prenom', 'nom', 'telephone', 'linkedin_url', 'twitter_url', 'github_url', 'site_web']
+  const fields: (keyof ProfileFormData)[] = ['firstName', 'lastName', 'phoneNumber', 'linkedinUrl', 'xUrl', 'githubUrl', 'portfolioUrl']
 
   for (const field of fields) {
     if (!validateField(field)) {
@@ -344,16 +346,16 @@ const handleSubmit = () => {
             Prénom <span class="text-red-500">*</span>
           </label>
           <input
-            v-model="formData.prenom"
+            v-model="formData.firstName"
             type="text"
             required
-            @blur="validateField('prenom')"
+            @blur="validateField('firstName')"
             :class="[
               'w-full px-4 py-2 rounded-lg border bg-white dark:bg-repae-gray-700 text-repae-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent transition-colors',
-              errors.prenom ? 'border-red-500' : 'border-gray-200 dark:border-repae-gray-600'
+              errors.firstName ? 'border-red-500' : 'border-gray-200 dark:border-repae-gray-600'
             ]"
           />
-          <p v-if="errors.prenom" class="text-red-500 text-xs mt-1">{{ errors.prenom }}</p>
+          <p v-if="errors.firstName" class="text-red-500 text-xs mt-1">{{ errors.firstName }}</p>
         </div>
 
         <!-- Nom -->
@@ -362,16 +364,16 @@ const handleSubmit = () => {
             Nom <span class="text-red-500">*</span>
           </label>
           <input
-            v-model="formData.nom"
+            v-model="formData.lastName"
             type="text"
             required
-            @blur="validateField('nom')"
+            @blur="validateField('lastName')"
             :class="[
               'w-full px-4 py-2 rounded-lg border bg-white dark:bg-repae-gray-700 text-repae-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent transition-colors',
-              errors.nom ? 'border-red-500' : 'border-gray-200 dark:border-repae-gray-600'
+              errors.lastName ? 'border-red-500' : 'border-gray-200 dark:border-repae-gray-600'
             ]"
           />
-          <p v-if="errors.nom" class="text-red-500 text-xs mt-1">{{ errors.nom }}</p>
+          <p v-if="errors.lastName" class="text-red-500 text-xs mt-1">{{ errors.lastName }}</p>
         </div>
 
         <!-- Email (lecture seule — géré via le compte utilisateur) -->
@@ -396,17 +398,17 @@ const handleSubmit = () => {
             Téléphone <span class="text-red-500">*</span>
           </label>
           <input
-            v-model="formData.telephone"
+            v-model="formData.phoneNumber"
             type="tel"
             required
-            @blur="validateField('telephone')"
+            @blur="validateField('phoneNumber')"
             placeholder="+225 XX XX XX XX XX"
             :class="[
               'w-full px-4 py-2 rounded-lg border bg-white dark:bg-repae-gray-700 text-repae-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent transition-colors',
-              errors.telephone ? 'border-red-500' : 'border-gray-200 dark:border-repae-gray-600'
+              errors.phoneNumber ? 'border-red-500' : 'border-gray-200 dark:border-repae-gray-600'
             ]"
           />
-          <p v-if="errors.telephone" class="text-red-500 text-xs mt-1">{{ errors.telephone }}</p>
+          <p v-if="errors.phoneNumber" class="text-red-500 text-xs mt-1">{{ errors.phoneNumber }}</p>
         </div>
       </div>
     </div>
@@ -425,7 +427,7 @@ const handleSubmit = () => {
             Diplôme
           </label>
           <input
-            v-model="formData.diplome"
+            v-model="formData.degree"
             type="text"
             placeholder="Ex: Ingénieur en Informatique"
             class="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-700 text-repae-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent transition-colors"
@@ -438,7 +440,7 @@ const handleSubmit = () => {
             Poste actuel
           </label>
           <input
-            :value="formData.poste_actuel"
+            :value="formData.currentPosition"
             type="text"
             disabled
             placeholder="Aucun poste actuel"
@@ -455,7 +457,7 @@ const handleSubmit = () => {
             Entreprise actuelle
           </label>
           <input
-            :value="formData.entreprise_actuelle"
+            :value="formData.currentCompany"
             type="text"
             disabled
             placeholder="Aucune entreprise"
@@ -466,34 +468,22 @@ const handleSubmit = () => {
           </p>
         </div>
 
-        <!-- Disponibilité -->
+        <!-- Ouvert au mentorat (AlumniItem.isOpenToMentoring) -->
         <div class="md:col-span-2">
-          <label class="block text-sm font-medium text-repae-gray-700 dark:text-repae-gray-300 mb-2">
-            Disponibilité
+          <label class="inline-flex items-center gap-3 cursor-pointer">
+            <input
+              v-model="formData.isOpenToMentoring"
+              type="checkbox"
+              class="w-4 h-4 rounded border-gray-300 dark:border-repae-gray-600 text-repae-blue-500 focus:ring-repae-blue-500 cursor-pointer"
+            />
+            <span class="flex items-center gap-2 text-sm font-medium text-repae-gray-700 dark:text-repae-gray-300">
+              <font-awesome-icon icon="fa-solid fa-hands-helping" class="text-emerald-500" />
+              Ouvert au mentorat
+            </span>
           </label>
-          <div class="flex flex-wrap gap-3">
-            <label
-              v-for="(config, key) in disponibiliteConfig"
-              :key="key"
-              class="relative cursor-pointer"
-            >
-              <input
-                v-model="formData.disponibilite"
-                type="radio"
-                :value="key"
-                class="peer sr-only"
-              />
-              <div
-                class="flex items-center gap-2 px-4 py-2 rounded-lg border-2 transition-all peer-checked:border-repae-blue-500 peer-checked:bg-repae-blue-50 dark:peer-checked:bg-repae-blue-500/10"
-                :class="formData.disponibilite === key ? 'border-repae-blue-500' : 'border-gray-200 dark:border-repae-gray-600'"
-              >
-                <span class="w-2.5 h-2.5 rounded-full" :class="config.dotColor" />
-                <span class="text-sm font-medium text-repae-gray-700 dark:text-repae-gray-300">
-                  {{ config.label }}
-                </span>
-              </div>
-            </label>
-          </div>
+          <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400 mt-1 ml-7">
+            Indique aux autres alumni que vous acceptez d'accompagner les plus jeunes promotions.
+          </p>
         </div>
       </div>
     </div>
@@ -532,7 +522,7 @@ const handleSubmit = () => {
             Ville
           </label>
           <input
-            v-model="formData.ville"
+            v-model="formData.city"
             type="text"
             placeholder="Ex: Abidjan"
             class="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-700 text-repae-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent transition-colors"
@@ -545,7 +535,7 @@ const handleSubmit = () => {
             Adresse
           </label>
           <input
-            v-model="formData.adresse"
+            v-model="formData.address"
             type="text"
             placeholder="Ex: Cocody Riviera 3"
             class="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-700 text-repae-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent transition-colors"
@@ -566,14 +556,14 @@ const handleSubmit = () => {
           Biographie
         </label>
         <textarea
-          v-model="formData.biographie"
+          v-model="formData.bio"
           rows="5"
           maxlength="500"
           placeholder="Décrivez votre parcours, vos compétences et vos objectifs..."
           class="w-full px-4 py-3 rounded-lg border border-gray-200 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-700 text-repae-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent transition-colors resize-none"
         />
         <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400 mt-1">
-          {{ formData.biographie.length }} / 500 caractères
+          {{ formData.bio.length }} / 500 caractères
         </p>
       </div>
     </div>
@@ -593,16 +583,16 @@ const handleSubmit = () => {
             Site web / portfolio
           </label>
           <input
-            v-model="formData.site_web"
+            v-model="formData.portfolioUrl"
             type="url"
             placeholder="https://monsite.com"
-            @blur="validateField('site_web')"
+            @blur="validateField('portfolioUrl')"
             :class="[
               'w-full px-4 py-2 rounded-lg border bg-white dark:bg-repae-gray-700 text-repae-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent transition-colors',
-              errors.site_web ? 'border-red-500' : 'border-gray-200 dark:border-repae-gray-600'
+              errors.portfolioUrl ? 'border-red-500' : 'border-gray-200 dark:border-repae-gray-600'
             ]"
           />
-          <p v-if="errors.site_web" class="text-red-500 text-xs mt-1">{{ errors.site_web }}</p>
+          <p v-if="errors.portfolioUrl" class="text-red-500 text-xs mt-1">{{ errors.portfolioUrl }}</p>
         </div>
 
         <!-- LinkedIn -->
@@ -612,16 +602,16 @@ const handleSubmit = () => {
             LinkedIn
           </label>
           <input
-            v-model="formData.linkedin_url"
+            v-model="formData.linkedinUrl"
             type="url"
             placeholder="https://linkedin.com/in/votrenom"
-            @blur="validateField('linkedin_url')"
+            @blur="validateField('linkedinUrl')"
             :class="[
               'w-full px-4 py-2 rounded-lg border bg-white dark:bg-repae-gray-700 text-repae-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent transition-colors',
-              errors.linkedin_url ? 'border-red-500' : 'border-gray-200 dark:border-repae-gray-600'
+              errors.linkedinUrl ? 'border-red-500' : 'border-gray-200 dark:border-repae-gray-600'
             ]"
           />
-          <p v-if="errors.linkedin_url" class="text-red-500 text-xs mt-1">{{ errors.linkedin_url }}</p>
+          <p v-if="errors.linkedinUrl" class="text-red-500 text-xs mt-1">{{ errors.linkedinUrl }}</p>
         </div>
 
         <!-- GitHub -->
@@ -631,16 +621,16 @@ const handleSubmit = () => {
             GitHub
           </label>
           <input
-            v-model="formData.github_url"
+            v-model="formData.githubUrl"
             type="url"
             placeholder="https://github.com/votrenom"
-            @blur="validateField('github_url')"
+            @blur="validateField('githubUrl')"
             :class="[
               'w-full px-4 py-2 rounded-lg border bg-white dark:bg-repae-gray-700 text-repae-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent transition-colors',
-              errors.github_url ? 'border-red-500' : 'border-gray-200 dark:border-repae-gray-600'
+              errors.githubUrl ? 'border-red-500' : 'border-gray-200 dark:border-repae-gray-600'
             ]"
           />
-          <p v-if="errors.github_url" class="text-red-500 text-xs mt-1">{{ errors.github_url }}</p>
+          <p v-if="errors.githubUrl" class="text-red-500 text-xs mt-1">{{ errors.githubUrl }}</p>
         </div>
 
         <!-- Twitter -->
@@ -650,16 +640,16 @@ const handleSubmit = () => {
             Twitter / X
           </label>
           <input
-            v-model="formData.twitter_url"
+            v-model="formData.xUrl"
             type="url"
             placeholder="https://twitter.com/votrenom"
-            @blur="validateField('twitter_url')"
+            @blur="validateField('xUrl')"
             :class="[
               'w-full px-4 py-2 rounded-lg border bg-white dark:bg-repae-gray-700 text-repae-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent transition-colors',
-              errors.twitter_url ? 'border-red-500' : 'border-gray-200 dark:border-repae-gray-600'
+              errors.xUrl ? 'border-red-500' : 'border-gray-200 dark:border-repae-gray-600'
             ]"
           />
-          <p v-if="errors.twitter_url" class="text-red-500 text-xs mt-1">{{ errors.twitter_url }}</p>
+          <p v-if="errors.xUrl" class="text-red-500 text-xs mt-1">{{ errors.xUrl }}</p>
         </div>
       </div>
     </div>

@@ -1,14 +1,10 @@
 <script setup lang="ts">
-import type { Candidature } from '~/data/espace-it/candidatures'
-import {
-  statutConfig,
-  formatDateCandidature,
-  formatDateTimeEntretien,
-  getTempsDepuisCandidature
-} from '~/data/espace-it/candidatures'
+import type { Application, ApplicationStatus } from '~/types/job'
+import { contractTypeConfig } from '~/utils/labels'
+import { candidateApplicationStatusConfig, timeAgo } from '~/utils/job-labels'
 
 const props = defineProps<{
-  candidature: Candidature
+  application: Application
 }>()
 
 const emit = defineEmits<{
@@ -16,13 +12,35 @@ const emit = defineEmits<{
   (e: 'voir-offre', id: string): void
 }>()
 
-const statut = computed(() => statutConfig[props.candidature.statut])
-const tempsCandidature = computed(() => getTempsDepuisCandidature(props.candidature.date_candidature))
+const statut = computed(() => candidateApplicationStatusConfig[props.application.status])
+const tempsCandidature = computed(() => timeAgo(props.application.createdAt))
+const contrat = computed(() =>
+  props.application.jobOffer ? contractTypeConfig[props.application.jobOffer.contractType] : null
+)
 
-// Check if candidature can be withdrawn
-const canWithdraw = computed(() => {
-  return ['en_attente', 'vue'].includes(props.candidature.statut)
-})
+// Statuts où la candidature peut encore être retirée, et où la note du recruteur est visible
+const WITHDRAWABLE_STATUSES: ApplicationStatus[] = ['SUBMITTED', 'VIEWED']
+const NOTE_VISIBLE_STATUSES: ApplicationStatus[] = ['ACCEPTED', 'REJECTED', 'INTERVIEW']
+
+const canWithdraw = computed(() => WITHDRAWABLE_STATUSES.includes(props.application.status))
+
+// Formatage des dates (fr-FR)
+const formatDateCandidature = (isoDate: string): string =>
+  new Date(isoDate).toLocaleDateString('fr-FR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  })
+
+const formatDateTimeEntretien = (isoDate: string): string =>
+  new Date(isoDate).toLocaleDateString('fr-FR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
 </script>
 
 <template>
@@ -33,8 +51,9 @@ const canWithdraw = computed(() => {
         <!-- Logo entreprise -->
         <div class="w-14 h-14 rounded-xl overflow-hidden flex-shrink-0 bg-gray-100 dark:bg-repae-gray-700">
           <img
-            :src="candidature.offre.entreprise.logo_url"
-            :alt="candidature.offre.entreprise.nom"
+            v-if="application.jobOffer?.company.logoUrl"
+            :src="application.jobOffer.company.logoUrl"
+            :alt="application.jobOffer.company.name"
             class="w-full h-full object-cover"
           />
         </div>
@@ -51,20 +70,22 @@ const canWithdraw = computed(() => {
               <font-awesome-icon :icon="statut.icon" class="text-xs" />
               {{ statut.label }}
             </span>
-            <span class="text-xs text-repae-gray-400 dark:text-repae-gray-500">
-              {{ candidature.offre.type_contrat }}
+            <span v-if="contrat" class="text-xs text-repae-gray-400 dark:text-repae-gray-500">
+              {{ contrat.label }}
             </span>
           </div>
-          <h3 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white line-clamp-1">
-            {{ candidature.offre.titre }}
-          </h3>
-          <p class="text-sm text-repae-gray-600 dark:text-repae-gray-400 mt-0.5">
-            {{ candidature.offre.entreprise.nom }}
-          </p>
-          <div class="flex items-center gap-1.5 mt-1 text-xs text-repae-gray-500 dark:text-repae-gray-500">
-            <font-awesome-icon icon="fa-solid fa-location-dot" class="text-repae-gray-400" />
-            <span>{{ candidature.offre.entreprise.ville }}</span>
-          </div>
+          <template v-if="application.jobOffer">
+            <h3 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white line-clamp-1">
+              {{ application.jobOffer.title }}
+            </h3>
+            <p class="text-sm text-repae-gray-600 dark:text-repae-gray-400 mt-0.5">
+              {{ application.jobOffer.company.name }}
+            </p>
+            <div v-if="application.jobOffer.company.city" class="flex items-center gap-1.5 mt-1 text-xs text-repae-gray-500 dark:text-repae-gray-500">
+              <font-awesome-icon icon="fa-solid fa-location-dot" class="text-repae-gray-400" />
+              <span>{{ application.jobOffer.company.city }}</span>
+            </div>
+          </template>
         </div>
       </div>
     </div>
@@ -78,25 +99,25 @@ const canWithdraw = computed(() => {
 
     <!-- Entretien info (if applicable) -->
     <div
-      v-if="candidature.statut === 'entretien' && candidature.date_entretien"
+      v-if="application.status === 'INTERVIEW' && application.interviewAt"
       class="mx-5 mb-4 p-3 bg-purple-50 dark:bg-purple-500/10 border border-purple-200 dark:border-purple-500/30 rounded-xl"
     >
       <div class="flex items-center gap-2 text-purple-700 dark:text-purple-400">
         <font-awesome-icon icon="fa-solid fa-calendar-check" />
         <span class="text-sm font-medium font-brand">
-          Entretien prevu le {{ formatDateTimeEntretien(candidature.date_entretien) }}
+          Entretien prévu le {{ formatDateTimeEntretien(application.interviewAt) }}
         </span>
       </div>
     </div>
 
     <!-- Notes recruteur (if applicable) -->
     <div
-      v-if="candidature.notes_recruteur && ['acceptee', 'refusee', 'entretien'].includes(candidature.statut)"
+      v-if="application.recruiterNote && NOTE_VISIBLE_STATUSES.includes(application.status)"
       class="mx-5 mb-4 p-3 bg-gray-50 dark:bg-repae-gray-900 border border-gray-200 dark:border-repae-gray-700 rounded-xl"
     >
       <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400 mb-1">Note du recruteur :</p>
       <p class="text-sm text-repae-gray-700 dark:text-repae-gray-300 italic">
-        "{{ candidature.notes_recruteur }}"
+        "{{ application.recruiterNote }}"
       </p>
     </div>
 
@@ -105,7 +126,7 @@ const canWithdraw = computed(() => {
       <div class="flex items-center gap-4 text-xs text-repae-gray-500 dark:text-repae-gray-400">
         <div class="flex items-center gap-1.5">
           <font-awesome-icon icon="fa-regular fa-calendar" class="text-repae-gray-400" />
-          <span>Candidature : {{ formatDateCandidature(candidature.date_candidature) }}</span>
+          <span>Candidature : {{ formatDateCandidature(application.createdAt) }}</span>
         </div>
         <div class="flex items-center gap-1.5">
           <font-awesome-icon icon="fa-solid fa-clock" class="text-repae-gray-400" />
@@ -118,14 +139,14 @@ const canWithdraw = computed(() => {
     <div class="px-5 pb-4">
       <div class="flex flex-wrap gap-2">
         <span
-          v-if="candidature.cv_url"
+          v-if="application.cvUrl"
           class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-gray-100 dark:bg-repae-gray-700 text-repae-gray-600 dark:text-repae-gray-400 rounded-lg text-xs font-brand"
         >
           <font-awesome-icon icon="fa-solid fa-file-alt" />
           CV joint
         </span>
         <span
-          v-if="candidature.lettre_motivation_url"
+          v-if="application.coverLetterUrl"
           class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-gray-100 dark:bg-repae-gray-700 text-repae-gray-600 dark:text-repae-gray-400 rounded-lg text-xs font-brand"
         >
           <font-awesome-icon icon="fa-solid fa-file-alt" />
@@ -137,7 +158,7 @@ const canWithdraw = computed(() => {
     <!-- Footer Actions -->
     <div class="px-5 py-3 bg-gray-50 dark:bg-repae-gray-900/50 border-t border-gray-100 dark:border-repae-gray-700/50 flex items-center justify-between">
       <NuxtLink
-        :to="`/espace-it/offres/${candidature.offre.id}`"
+        :to="`/espace-it/offres/${application.jobOfferId}`"
         class="text-sm text-repae-blue-500 hover:text-repae-blue-600 dark:text-repae-blue-400 dark:hover:text-repae-blue-300 font-medium font-brand flex items-center gap-1.5 transition-colors"
       >
         <font-awesome-icon icon="fa-solid fa-external-link-alt" class="text-xs" />
@@ -147,7 +168,7 @@ const canWithdraw = computed(() => {
       <button
         v-if="canWithdraw"
         class="text-sm text-red-500 hover:text-red-600 dark:text-red-400 dark:hover:text-red-300 font-medium font-brand flex items-center gap-1.5 transition-colors cursor-pointer"
-        @click="emit('retirer', candidature.id)"
+        @click="emit('retirer', application.id)"
       >
         <font-awesome-icon icon="fa-solid fa-times" />
         Retirer

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 defineProps<{
-  biographie: string
+  /** `AlumniItem.bio` (omis par l'API quand vide). */
+  bio?: string
 }>()
 
 const emit = defineEmits<{
@@ -25,7 +26,7 @@ const emit = defineEmits<{
 
     <!-- Aucune biographie : sans cela la carte apparaissait vide, sans indiquer quoi faire -->
     <p
-      v-if="!biographie?.trim()"
+      v-if="!bio?.trim()"
       class="text-repae-gray-500 dark:text-repae-gray-400 font-brand text-sm italic"
     >
       Vous n'avez pas encore renseigné de biographie. Cliquez sur « Modifier » pour vous présenter.
@@ -33,7 +34,7 @@ const emit = defineEmits<{
 
     <div v-else class="prose prose-sm dark:prose-invert max-w-none">
       <p
-        v-for="(paragraph, index) in biographie.split('\n\n')"
+        v-for="(paragraph, index) in (bio ?? '').split('\n\n')"
         :key="index"
         class="text-repae-gray-600 dark:text-repae-gray-300 font-brand leading-relaxed whitespace-pre-line"
         :class="{ 'mt-4': index > 0 }"

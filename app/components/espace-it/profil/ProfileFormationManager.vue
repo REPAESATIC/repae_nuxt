@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { Formation } from '@/data/espace-it/formations'
-import type { CreateEducationPayload } from '@/composables/useIdentityApi'
+import type { CreateEducationPayload, EducationItem } from '@/composables/useIdentityApi'
+import { formatMonthYear, isoToMonthInput, monthInputToIso } from '~/utils/profile'
 
 const props = defineProps<{
-  formations: Formation[]
+  educations: EducationItem[]
   alumniId: string
 }>()
 
@@ -12,7 +12,6 @@ const emit = defineEmits<{
 }>()
 
 const { createEducation, updateEducation, deleteEducation } = useIdentityApi()
-const { monthToIsoDate } = useProfileAdapter()
 const toast = useToast()
 
 const showForm = ref(false)
@@ -20,27 +19,29 @@ const editingId = ref<string | null>(null)
 const isSaving = ref(false)
 const deletingId = ref<string | null>(null)
 
+// Champs nommés comme `CreateEducationPayload` ; les dates sont au format `<input type="month">`.
+// `degree` et `fieldOfStudy` sont édités séparément, comme en base.
 const form = reactive({
-  etablissement: '',
+  schoolName: '',
   degree: '',
   fieldOfStudy: '',
-  lieu: '',
-  date_debut: '',
-  date_fin: '',
-  en_cours: false,
-  mention: '',
+  schoolAddress: '',
+  startMonth: '',
+  endMonth: '',
+  isOngoing: false,
+  grade: '',
   description: '',
 })
 
 const resetForm = () => {
-  form.etablissement = ''
+  form.schoolName = ''
   form.degree = ''
   form.fieldOfStudy = ''
-  form.lieu = ''
-  form.date_debut = ''
-  form.date_fin = ''
-  form.en_cours = false
-  form.mention = ''
+  form.schoolAddress = ''
+  form.startMonth = ''
+  form.endMonth = ''
+  form.isOngoing = false
+  form.grade = ''
   form.description = ''
   editingId.value = null
   showForm.value = false
@@ -51,24 +52,22 @@ const openAdd = () => {
   showForm.value = true
 }
 
-const openEdit = (formation: Formation) => {
-  // Récupérer degree et fieldOfStudy depuis le diplôme combiné
-  const parts = formation.diplome.split(' - ')
-  form.degree = parts[0] || ''
-  form.fieldOfStudy = parts[1] || ''
-  form.etablissement = formation.etablissement
-  form.lieu = formation.lieu
-  form.date_debut = formation.date_debut
-  form.date_fin = formation.date_fin || ''
-  form.en_cours = formation.en_cours || false
-  form.mention = formation.mention || ''
-  form.description = formation.description || ''
-  editingId.value = formation.id
+const openEdit = (education: EducationItem) => {
+  form.schoolName = education.schoolName
+  form.degree = education.degree
+  form.fieldOfStudy = education.fieldOfStudy
+  form.schoolAddress = education.schoolAddress || ''
+  form.startMonth = isoToMonthInput(education.startDate)
+  form.endMonth = isoToMonthInput(education.endDate)
+  form.isOngoing = !education.endDate
+  form.grade = education.grade || ''
+  form.description = education.description || ''
+  editingId.value = education.id
   showForm.value = true
 }
 
 const isFormValid = computed(() => {
-  return form.etablissement.trim() && form.degree.trim() && form.date_debut
+  return form.schoolName.trim() && form.degree.trim() && form.startMonth
 })
 
 const handleSubmit = async () => {
@@ -76,22 +75,25 @@ const handleSubmit = async () => {
   isSaving.value = true
 
   try {
-    const payload = {
-      schoolName: form.etablissement.trim(),
+    const payload: Omit<CreateEducationPayload, 'alumniId'> = {
+      schoolName: form.schoolName.trim(),
       degree: form.degree.trim(),
+      // `fieldOfStudy` est obligatoire côté backend : on retombe sur le diplôme s'il est laissé vide
       fieldOfStudy: form.fieldOfStudy.trim() || form.degree.trim(),
-      schoolAddress: form.lieu.trim() || undefined,
-      startDate: monthToIsoDate(form.date_debut),
-      endDate: form.en_cours ? undefined : (form.date_fin ? monthToIsoDate(form.date_fin) : undefined),
-      grade: form.mention.trim() || undefined,
+      schoolAddress: form.schoolAddress.trim() || undefined,
+      startDate: monthInputToIso(form.startMonth) ?? '',
+      endDate: form.isOngoing ? undefined : monthInputToIso(form.endMonth),
+      grade: form.grade.trim() || undefined,
       description: form.description.trim() || undefined,
     }
 
     if (editingId.value) {
-      await updateEducation(editingId.value, payload)
+      // En modification, `null` est nécessaire pour effacer une date de fin existante
+      // (« en cours » coché) : le backend ignore un champ absent.
+      await updateEducation(editingId.value, { ...payload, endDate: payload.endDate ?? null })
       toast.success('Formation mise à jour')
     } else {
-      await createEducation({ alumniId: props.alumniId, ...payload } as CreateEducationPayload)
+      await createEducation({ alumniId: props.alumniId, ...payload })
       toast.success('Formation ajoutée')
     }
 
@@ -124,8 +126,8 @@ const handleDelete = async (id: string) => {
   <div class="space-y-4">
     <!-- Liste des formations existantes -->
     <div
-      v-for="formation in formations"
-      :key="formation.id"
+      v-for="education in educations"
+      :key="education.id"
       class="flex items-start gap-3 p-4 bg-gray-50 dark:bg-repae-gray-700/50 rounded-xl"
     >
       <div class="w-10 h-10 rounded-xl bg-repae-blue-100 dark:bg-repae-blue-500/20 flex items-center justify-center flex-shrink-0">
@@ -133,32 +135,32 @@ const handleDelete = async (id: string) => {
       </div>
       <div class="flex-1 min-w-0">
         <h4 class="font-semibold font-brand text-repae-gray-900 dark:text-white text-sm">
-          {{ formation.diplome }}
+          {{ education.degree }}<template v-if="education.fieldOfStudy && education.fieldOfStudy !== education.degree"> · {{ education.fieldOfStudy }}</template>
         </h4>
         <p class="text-sm text-repae-gray-600 dark:text-repae-gray-400">
-          {{ formation.etablissement }}
+          {{ education.schoolName }}
         </p>
         <p class="text-xs text-repae-gray-500 dark:text-repae-gray-400 mt-1">
-          {{ formation.date_debut }} — {{ formation.en_cours ? 'En cours' : formation.date_fin }}
+          {{ formatMonthYear(education.startDate) }} — {{ education.endDate ? formatMonthYear(education.endDate) : 'En cours' }}
         </p>
       </div>
       <div class="flex items-center gap-1 flex-shrink-0">
         <button
           class="p-2 text-repae-gray-400 hover:text-repae-blue-500 transition-colors cursor-pointer rounded-lg hover:bg-white dark:hover:bg-repae-gray-700"
           title="Modifier"
-          @click="openEdit(formation)"
+          @click="openEdit(education)"
         >
           <font-awesome-icon icon="fa-solid fa-pencil-alt" class="text-sm" />
         </button>
         <button
           class="p-2 text-repae-gray-400 hover:text-red-500 transition-colors cursor-pointer rounded-lg hover:bg-white dark:hover:bg-repae-gray-700"
           title="Supprimer"
-          :disabled="deletingId === formation.id"
-          @click="handleDelete(formation.id)"
+          :disabled="deletingId === education.id"
+          @click="handleDelete(education.id)"
         >
           <font-awesome-icon
-            :icon="deletingId === formation.id ? 'fa-solid fa-spinner' : 'fa-solid fa-trash'"
-            :class="{ 'animate-spin': deletingId === formation.id }"
+            :icon="deletingId === education.id ? 'fa-solid fa-spinner' : 'fa-solid fa-trash'"
+            :class="{ 'animate-spin': deletingId === education.id }"
             class="text-sm"
           />
         </button>
@@ -199,7 +201,7 @@ const handleDelete = async (id: string) => {
               Établissement *
             </label>
             <input
-              v-model="form.etablissement"
+              v-model="form.schoolName"
               type="text"
               placeholder="Ex: ESATIC"
               class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent outline-none"
@@ -238,7 +240,7 @@ const handleDelete = async (id: string) => {
               Lieu
             </label>
             <input
-              v-model="form.lieu"
+              v-model="form.schoolAddress"
               type="text"
               placeholder="Ex: Abidjan, Côte d'Ivoire"
               class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent outline-none"
@@ -251,7 +253,7 @@ const handleDelete = async (id: string) => {
               Mention
             </label>
             <input
-              v-model="form.mention"
+              v-model="form.grade"
               type="text"
               placeholder="Ex: Bien"
               class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent outline-none"
@@ -264,7 +266,7 @@ const handleDelete = async (id: string) => {
               Date de début *
             </label>
             <input
-              v-model="form.date_debut"
+              v-model="form.startMonth"
               type="month"
               class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent outline-none"
             />
@@ -276,10 +278,10 @@ const handleDelete = async (id: string) => {
               Date de fin
             </label>
             <input
-              v-model="form.date_fin"
+              v-model="form.endMonth"
               type="month"
-              :disabled="form.en_cours"
-              :class="{ 'opacity-50': form.en_cours }"
+              :disabled="form.isOngoing"
+              :class="{ 'opacity-50': form.isOngoing }"
               class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-repae-gray-600 bg-white dark:bg-repae-gray-800 text-repae-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-repae-blue-500 focus:border-transparent outline-none"
             />
           </div>
@@ -288,7 +290,7 @@ const handleDelete = async (id: string) => {
           <div class="sm:col-span-2">
             <label class="flex items-center gap-2 cursor-pointer">
               <input
-                v-model="form.en_cours"
+                v-model="form.isOngoing"
                 type="checkbox"
                 class="w-4 h-4 rounded border-gray-300 text-repae-blue-500 focus:ring-repae-blue-500"
               />

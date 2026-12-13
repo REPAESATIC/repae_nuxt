@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import type { OffreStage, StatutStage, NiveauEtudes } from '~/data/espace-entreprises/offres-stages'
-import { offresStagesList, stagesStats, niveauEtudesConfig, remoteConfig } from '~/data/espace-entreprises/offres-stages'
-import { currentEntreprise } from '~/data/espace-entreprises/current-entreprise'
+import type { EducationLevel, JobOffer, JobOfferStatus } from '~/types/job'
+import { educationLevelConfig, formatSalary, isInternshipOffer, workModeConfig } from '~/utils/job-labels'
+import { companySectorConfig } from '~/utils/company-labels'
+import { computeJobOfferStats, getCompanyJobOffers } from '~/data/jobs/job-offers'
+import { currentCompany } from '~/data/espace-entreprises/current-entreprise'
 
 definePageMeta({
   layout: 'espace-entreprises',
@@ -14,59 +16,68 @@ useHead({
 
 const router = useRouter()
 
+// Stages de l'entreprise connectée (un stage = contractType INTERNSHIP)
+const offresStages = getCompanyJobOffers(currentCompany.id).filter(isInternshipOffer)
+const stagesStats = computeJobOfferStats(offresStages)
+
 // Filters
-const selectedStatut = ref<StatutStage | 'all'>('all')
-const selectedDuree = ref<number | 'all'>('all')
-const selectedNiveau = ref<NiveauEtudes | 'all'>('all')
+const selectedStatus = ref<JobOfferStatus | 'all'>('all')
+const selectedDuration = ref<number | 'all'>('all')
+const selectedEducationLevel = ref<EducationLevel | 'all'>('all')
 const searchQuery = ref('')
 
 // Reset filters
 const resetFilters = () => {
-  selectedDuree.value = 'all'
-  selectedNiveau.value = 'all'
+  selectedDuration.value = 'all'
+  selectedEducationLevel.value = 'all'
   searchQuery.value = ''
 }
 
 // Filtered stages
 const filteredStages = computed(() => {
-  let result = [...offresStagesList]
+  let result = [...offresStages]
 
   // Filter by status
-  if (selectedStatut.value !== 'all') {
-    result = result.filter(stage => stage.statut === selectedStatut.value)
+  if (selectedStatus.value !== 'all') {
+    result = result.filter(stage => stage.status === selectedStatus.value)
   }
 
-  // Filter by duree
-  if (selectedDuree.value !== 'all') {
-    result = result.filter(stage => stage.duree_mois === selectedDuree.value)
+  // Filter by duration
+  if (selectedDuration.value !== 'all') {
+    result = result.filter(stage => stage.durationMonths === selectedDuration.value)
   }
 
-  // Filter by niveau
-  if (selectedNiveau.value !== 'all') {
-    result = result.filter(stage => stage.niveau_etudes === selectedNiveau.value)
+  // Filter by education level
+  if (selectedEducationLevel.value !== 'all') {
+    result = result.filter(stage => stage.requiredEducationLevel === selectedEducationLevel.value)
   }
 
   // Filter by search query
   if (searchQuery.value) {
     const query = searchQuery.value.toLowerCase()
     result = result.filter(stage =>
-      stage.titre.toLowerCase().includes(query) ||
-      stage.ville.toLowerCase().includes(query) ||
-      stage.competences_requises.some(c => c.toLowerCase().includes(query))
+      stage.title.toLowerCase().includes(query) ||
+      stage.city.toLowerCase().includes(query) ||
+      stage.requiredSkills.some(skill => skill.name.toLowerCase().includes(query))
     )
   }
 
   // Sort by date (newest first)
-  result.sort((a, b) => new Date(b.date_creation).getTime() - new Date(a.date_creation).getTime())
+  result.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 
   return result
 })
 
 // Preview modal
 const showPreviewModal = ref(false)
-const selectedStage = ref<OffreStage | null>(null)
+const selectedStage = ref<JobOffer | null>(null)
 
-const openPreview = (stage: OffreStage) => {
+const selectedStageGratification = computed(() => {
+  const amount = selectedStage.value ? formatSalary(selectedStage.value) : null
+  return amount ? `${amount}/mois` : '—'
+})
+
+const openPreview = (stage: JobOffer) => {
   selectedStage.value = stage
   showPreviewModal.value = true
 }
@@ -107,7 +118,7 @@ const formatDate = (dateStr: string) => {
           Mes offres de stages
         </h1>
         <p class="text-repae-gray-500 dark:text-repae-gray-400 mt-1">
-          Proposez des stages aux etudiants et jeunes diplomes IT
+          Proposez des stages aux étudiants et jeunes diplômés IT
         </p>
       </div>
       <NuxtLink
@@ -128,7 +139,7 @@ const formatDate = (dateStr: string) => {
           </div>
           <div>
             <p class="text-2xl font-bold font-brand text-repae-gray-900 dark:text-white">
-              {{ stagesStats.publiees }}
+              {{ stagesStats.byStatus.PUBLISHED }}
             </p>
             <p class="text-xs text-repae-gray-400">Stages actifs</p>
           </div>
@@ -142,7 +153,7 @@ const formatDate = (dateStr: string) => {
           </div>
           <div>
             <p class="text-2xl font-bold font-brand text-repae-gray-900 dark:text-white">
-              {{ stagesStats.totalVues }}
+              {{ stagesStats.viewCount }}
             </p>
             <p class="text-xs text-repae-gray-400">Vues totales</p>
           </div>
@@ -156,7 +167,7 @@ const formatDate = (dateStr: string) => {
           </div>
           <div>
             <p class="text-2xl font-bold font-brand text-repae-gray-900 dark:text-white">
-              {{ stagesStats.totalCandidatures }}
+              {{ stagesStats.applicationCount }}
             </p>
             <p class="text-xs text-repae-gray-400">Candidatures</p>
           </div>
@@ -170,7 +181,7 @@ const formatDate = (dateStr: string) => {
           </div>
           <div>
             <p class="text-2xl font-bold font-brand text-repae-gray-900 dark:text-white">
-              {{ stagesStats.pourvues }}
+              {{ stagesStats.byStatus.FILLED }}
             </p>
             <p class="text-xs text-repae-gray-400">Stages pourvus</p>
           </div>
@@ -180,9 +191,10 @@ const formatDate = (dateStr: string) => {
 
     <!-- Filters -->
     <EspaceEntreprisesStagesFilters
-      v-model:selected-statut="selectedStatut"
-      v-model:selected-duree="selectedDuree"
-      v-model:selected-niveau="selectedNiveau"
+      v-model:selected-status="selectedStatus"
+      v-model:selected-duration="selectedDuration"
+      v-model:selected-education-level="selectedEducationLevel"
+      :stats="stagesStats"
       v-model:search-query="searchQuery"
       @reset="resetFilters"
     />
@@ -209,23 +221,23 @@ const formatDate = (dateStr: string) => {
         <font-awesome-icon icon="fa-solid fa-graduation-cap" class="text-2xl text-purple-500" />
       </div>
       <h3 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white mb-2">
-        <template v-if="searchQuery || selectedDuree !== 'all' || selectedNiveau !== 'all' || selectedStatut !== 'all'">
-          Aucun stage trouve
+        <template v-if="searchQuery || selectedDuration !== 'all' || selectedEducationLevel !== 'all' || selectedStatus !== 'all'">
+          Aucun stage trouvé
         </template>
         <template v-else>
           Aucune offre de stage
         </template>
       </h3>
       <p class="text-repae-gray-500 dark:text-repae-gray-400 mb-6">
-        <template v-if="searchQuery || selectedDuree !== 'all' || selectedNiveau !== 'all' || selectedStatut !== 'all'">
-          Essayez de modifier vos criteres de recherche
+        <template v-if="searchQuery || selectedDuration !== 'all' || selectedEducationLevel !== 'all' || selectedStatus !== 'all'">
+          Essayez de modifier vos critères de recherche
         </template>
         <template v-else>
           Proposez des stages pour attirer les jeunes talents IT
         </template>
       </p>
       <NuxtLink
-        v-if="!searchQuery && selectedDuree === 'all' && selectedNiveau === 'all' && selectedStatut === 'all'"
+        v-if="!searchQuery && selectedDuration === 'all' && selectedEducationLevel === 'all' && selectedStatus === 'all'"
         to="/espace-entreprises/stages/publier"
         class="inline-flex items-center gap-2 px-6 py-3 bg-purple-500 hover:bg-purple-600 text-white rounded-xl font-medium font-brand transition-colors"
       >
@@ -236,10 +248,10 @@ const formatDate = (dateStr: string) => {
         v-else
         type="button"
         class="inline-flex items-center gap-2 px-6 py-3 bg-gray-100 dark:bg-repae-gray-700 text-repae-gray-600 dark:text-repae-gray-300 hover:bg-gray-200 dark:hover:bg-repae-gray-600 rounded-xl font-medium font-brand transition-colors cursor-pointer"
-        @click="resetFilters(); selectedStatut = 'all'"
+        @click="resetFilters(); selectedStatus = 'all'"
       >
         <font-awesome-icon icon="fa-solid fa-times" />
-        Reinitialiser les filtres
+        Réinitialiser les filtres
       </button>
     </div>
 
@@ -260,7 +272,7 @@ const formatDate = (dateStr: string) => {
           <!-- Modal header -->
           <div class="sticky top-0 bg-white dark:bg-repae-gray-800 border-b border-gray-200 dark:border-repae-gray-700 p-4 flex items-center justify-between z-10">
             <h3 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white">
-              Apercu du stage
+              Aperçu du stage
             </h3>
             <button
               type="button"
@@ -276,16 +288,16 @@ const formatDate = (dateStr: string) => {
             <!-- Enterprise info -->
             <div class="flex items-center gap-4 p-4 bg-gray-50 dark:bg-repae-gray-900 rounded-xl">
               <img
-                :src="currentEntreprise.logo_url"
-                :alt="currentEntreprise.nom"
+                :src="currentCompany.logoUrl ?? undefined"
+                :alt="currentCompany.name"
                 class="w-14 h-14 rounded-xl object-cover"
               />
               <div>
                 <h4 class="font-semibold font-brand text-repae-gray-900 dark:text-white">
-                  {{ currentEntreprise.nom }}
+                  {{ currentCompany.name }}
                 </h4>
                 <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400">
-                  {{ currentEntreprise.secteur_activite }}
+                  {{ companySectorConfig[currentCompany.sector].label }}
                 </p>
               </div>
             </div>
@@ -294,18 +306,18 @@ const formatDate = (dateStr: string) => {
             <div>
               <div class="flex items-center gap-2 flex-wrap mb-3">
                 <span
-                  v-if="selectedStage.embauche_possible"
+                  v-if="selectedStage.isHiringPossible"
                   class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-400 rounded-full text-xs font-medium"
                 >
                   <font-awesome-icon icon="fa-solid fa-user-plus" />
                   Embauche possible
                 </span>
-                <span class="px-2.5 py-1 bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 rounded-full text-xs font-medium">
-                  {{ selectedStage.duree_mois }} mois
+                <span v-if="selectedStage.durationMonths" class="px-2.5 py-1 bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 rounded-full text-xs font-medium">
+                  {{ selectedStage.durationMonths }} mois
                 </span>
               </div>
               <h2 class="text-2xl font-bold font-brand text-repae-gray-900 dark:text-white">
-                {{ selectedStage.titre }}
+                {{ selectedStage.title }}
               </h2>
             </div>
 
@@ -317,27 +329,27 @@ const formatDate = (dateStr: string) => {
                 </div>
                 <div>
                   <p class="text-xs text-repae-gray-400">Lieu</p>
-                  <p class="text-sm font-medium text-repae-gray-900 dark:text-white">{{ selectedStage.ville }}</p>
+                  <p class="text-sm font-medium text-repae-gray-900 dark:text-white">{{ selectedStage.city }}</p>
                 </div>
               </div>
 
               <div class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-repae-gray-900 rounded-xl">
                 <div class="w-10 h-10 bg-blue-100 dark:bg-blue-500/20 rounded-lg flex items-center justify-center">
-                  <font-awesome-icon :icon="remoteConfig[selectedStage.mode_remote].icon" class="text-blue-500" />
+                  <font-awesome-icon :icon="workModeConfig[selectedStage.workMode].icon" class="text-blue-500" />
                 </div>
                 <div>
                   <p class="text-xs text-repae-gray-400">Mode</p>
-                  <p class="text-sm font-medium text-repae-gray-900 dark:text-white">{{ remoteConfig[selectedStage.mode_remote].label }}</p>
+                  <p class="text-sm font-medium text-repae-gray-900 dark:text-white">{{ workModeConfig[selectedStage.workMode].label }}</p>
                 </div>
               </div>
 
-              <div class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-repae-gray-900 rounded-xl">
+              <div v-if="selectedStage.requiredEducationLevel" class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-repae-gray-900 rounded-xl">
                 <div class="w-10 h-10 bg-purple-100 dark:bg-purple-500/20 rounded-lg flex items-center justify-center">
                   <font-awesome-icon icon="fa-solid fa-graduation-cap" class="text-purple-500" />
                 </div>
                 <div>
                   <p class="text-xs text-repae-gray-400">Niveau</p>
-                  <p class="text-sm font-medium text-repae-gray-900 dark:text-white">{{ niveauEtudesConfig[selectedStage.niveau_etudes].label }}</p>
+                  <p class="text-sm font-medium text-repae-gray-900 dark:text-white">{{ educationLevelConfig[selectedStage.requiredEducationLevel].label }}</p>
                 </div>
               </div>
 
@@ -347,7 +359,7 @@ const formatDate = (dateStr: string) => {
                 </div>
                 <div>
                   <p class="text-xs text-repae-gray-400">Gratification</p>
-                  <p class="text-sm font-medium text-repae-gray-900 dark:text-white">{{ selectedStage.gratification.toLocaleString() }} {{ selectedStage.devise }}/mois</p>
+                  <p class="text-sm font-medium text-repae-gray-900 dark:text-white">{{ selectedStageGratification }}</p>
                 </div>
               </div>
             </div>
@@ -369,7 +381,7 @@ const formatDate = (dateStr: string) => {
               </h3>
               <ul class="space-y-2">
                 <li
-                  v-for="(mission, index) in selectedStage.missions"
+                  v-for="(mission, index) in selectedStage.responsibilities"
                   :key="index"
                   class="flex items-start gap-2 text-repae-gray-600 dark:text-repae-gray-400"
                 >
@@ -379,31 +391,31 @@ const formatDate = (dateStr: string) => {
               </ul>
             </div>
 
-            <!-- Competences -->
+            <!-- Compétences -->
             <div>
               <h3 class="font-semibold font-brand text-repae-gray-900 dark:text-white mb-3">
-                Competences recherchees
+                Compétences recherchées
               </h3>
               <div class="flex flex-wrap gap-2">
                 <span
-                  v-for="comp in selectedStage.competences_requises"
-                  :key="comp"
+                  v-for="skill in selectedStage.requiredSkills"
+                  :key="skill.id"
                   class="px-3 py-1.5 bg-gray-100 dark:bg-repae-gray-700 text-repae-gray-700 dark:text-repae-gray-300 rounded-lg text-sm font-medium"
                 >
-                  {{ comp }}
+                  {{ skill.name }}
                 </span>
               </div>
             </div>
 
             <!-- Dates -->
             <div class="flex items-center gap-6 pt-4 border-t border-gray-200 dark:border-repae-gray-700 text-sm text-repae-gray-500 dark:text-repae-gray-400">
-              <span class="flex items-center gap-2">
+              <span v-if="selectedStage.startDate" class="flex items-center gap-2">
                 <font-awesome-icon icon="fa-solid fa-calendar" />
-                Debut : {{ formatDate(selectedStage.date_debut) }}
+                Début : {{ formatDate(selectedStage.startDate) }}
               </span>
-              <span class="flex items-center gap-2">
+              <span v-if="selectedStage.applicationDeadline" class="flex items-center gap-2">
                 <font-awesome-icon icon="fa-solid fa-clock" />
-                Candidater avant le {{ formatDate(selectedStage.date_fin_candidature) }}
+                Candidater avant le {{ formatDate(selectedStage.applicationDeadline) }}
               </span>
             </div>
           </div>

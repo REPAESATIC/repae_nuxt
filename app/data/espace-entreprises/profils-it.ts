@@ -1,500 +1,534 @@
-// Donnees mock des profils IT pour l'Espace Entreprises
+// Données mock des profils IT consultés depuis l'Espace Entreprises.
+//
+// Forme de référence : `AlumniItem` (miroir de `AlumniDto`, GET /alumnis et GET /alumnis/:id),
+// complété du parcours (expériences, formations, projets) au format des routes de identity-service.
+// Le titre, l'entreprise actuelle, les années et le niveau d'expérience ne sont PAS stockés :
+// ils sont dérivés des expériences (voir les fonctions `getItProfile*`).
+//
+// Les champs de `ItProfileExtension` sont « HORS BACKEND » : ils n'existent pas dans
+// identity-service et doivent être signalés à l'équipe backend.
 
-export type Disponibilite = 'disponible' | 'en_poste' | 'en_recherche'
-export type NiveauExperience = 'junior' | 'confirme' | 'senior' | 'expert'
+import type { AlumniItem, AlumniSkillItem, SkillLevel } from '~/composables/useIdentityApi'
+import type { AvailabilityStatus } from '~/types/alumni'
+import type { ExperienceLevel } from '~/types/job'
+import { getCurrentJob, getYearsOfExperience } from '~/utils/profile'
+import {
+  findItProfileSkill,
+  getItProfileCareer,
+  itProfileId,
+  itProfileSkillCatalog,
+  type ItProfileCareer,
+} from './profils-it-details'
 
-export interface ProfilIT {
-  id: string
-  prenom: string
-  nom: string
-  photo_url: string
-  titre: string
-  resume: string
-  ville: string
-  pays: string
-  disponibilite: Disponibilite
-  promotion: number
-  experience_annees: number
-  niveau_experience: NiveauExperience
-  competences: string[]
-  secteur_activite: string
-  entreprise_actuelle?: string
-  linkedin_url?: string
-  github_url?: string
-  twitter_url?: string
-  site_web?: string
-  email_visible: boolean
-  telephone_visible: boolean
-  derniere_mise_a_jour: string
-  nombre_vues: number
+// ─── Types ─────────────────────────────────────────────────────────────────────
+
+/** Informations HORS BACKEND affichées aux entreprises. */
+export interface ItProfileExtension {
+  /** HORS BACKEND : disponibilité professionnelle (voir `types/alumni.ts`). */
+  availability: AvailabilityStatus
+  /** HORS BACKEND : secteur d'activité. */
+  sector?: string | null
+  /** HORS BACKEND : nombre de consultations du profil. */
+  viewCount: number
+  /** HORS BACKEND côté AlumniDto : correspond à `UserPreference.displayEmail`, non exposé. */
+  isEmailVisible: boolean
+  /** HORS BACKEND côté AlumniDto : correspond à `UserPreference.displayPhone`, non exposé. */
+  isPhoneVisible: boolean
 }
 
-// Configuration des disponibilites
-export const disponibiliteConfig: Record<Disponibilite, { label: string; color: string; icon: string }> = {
-  disponible: {
-    label: 'Disponible',
-    color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400',
-    icon: 'fa-solid fa-check-circle'
-  },
-  en_poste: {
-    label: 'En poste',
-    color: 'bg-gray-100 text-gray-700 dark:bg-gray-500/20 dark:text-gray-400',
-    icon: 'fa-solid fa-briefcase'
-  },
-  en_recherche: {
-    label: 'En recherche',
-    color: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400',
-    icon: 'fa-solid fa-search'
+/** Profil IT complet : alumni + parcours + extensions hors backend. */
+export type ItProfile = AlumniItem & ItProfileCareer & ItProfileExtension
+
+// ─── Construction des mocks ────────────────────────────────────────────────────
+
+/** Niveaux des compétences listées, dans l'ordre (à défaut : 2 expert, 2 avancé, puis intermédiaire). */
+const toSkills = (names: string[], levels?: SkillLevel[]): AlumniSkillItem[] =>
+  names.map((name, i) => ({
+    ...findItProfileSkill(name),
+    level: levels?.[i] ?? (i < 2 ? 'EXPERT' : i < 4 ? 'ADVANCED' : 'INTERMEDIATE'),
+  }))
+
+type ProfileInput = Omit<AlumniItem, 'id' | 'userId' | 'createdAt' | 'skills'> &
+  ItProfileExtension & { skills: AlumniSkillItem[] }
+
+const buildProfile = (index: number, data: ProfileInput): ItProfile => {
+  const id = itProfileId(index)
+  return {
+    ...data,
+    id,
+    userId: `b1000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    createdAt: `${data.promotion ?? 2020}-09-01T08:00:00.000Z`,
+    ...getItProfileCareer(id),
   }
 }
 
-// Configuration des niveaux d'experience
-export const niveauExperienceConfig: Record<NiveauExperience, { label: string; min: number; max: number }> = {
-  junior: { label: 'Junior (0-2 ans)', min: 0, max: 2 },
-  confirme: { label: 'Confirme (3-5 ans)', min: 3, max: 5 },
-  senior: { label: 'Senior (6-10 ans)', min: 6, max: 10 },
-  expert: { label: 'Expert (10+ ans)', min: 10, max: 99 }
-}
+/** Valeurs communes à tous les profils de démonstration. */
+const BASE = { isVerified: true, isAdherent: true }
 
-// Liste des competences disponibles (pour les filtres)
-export const competencesDisponibles = [
-  'JavaScript', 'TypeScript', 'Python', 'Java', 'C#', 'PHP', 'Go', 'Rust',
-  'React', 'Vue.js', 'Angular', 'Node.js', 'Django', 'Spring Boot', 'Laravel',
-  'SQL', 'PostgreSQL', 'MongoDB', 'Redis', 'Elasticsearch',
-  'AWS', 'Azure', 'GCP', 'Docker', 'Kubernetes',
-  'Machine Learning', 'Deep Learning', 'TensorFlow', 'PyTorch',
-  'DevOps', 'CI/CD', 'Git', 'Agile', 'Scrum',
-  'UI/UX', 'Figma', 'Adobe XD'
-]
+// ─── Données ───────────────────────────────────────────────────────────────────
 
-// Liste des villes
-export const villesDisponibles = ['Abidjan', 'Dakar', 'Douala', 'Lome', 'Cotonou', 'Ouagadougou', 'Bamako', 'Conakry']
-
-// Liste des profils IT mock
-export const profilsITList: ProfilIT[] = [
-  {
-    id: '1',
-    prenom: 'Marie',
-    nom: 'Kone',
-    photo_url: 'https://i.pravatar.cc/150?u=marie.kone',
-    titre: 'Data Scientist Senior',
-    resume: 'Data Scientist passionnee avec 5 ans d\'experience en Machine Learning et analyse de donnees. Specialisee dans les modeles predictifs pour le secteur financier.',
-    ville: 'Abidjan',
-    pays: 'Cote d\'Ivoire',
-    disponibilite: 'en_recherche',
+export const itProfiles: ItProfile[] = [
+  buildProfile(1, {
+    ...BASE,
+    firstName: 'Marie',
+    lastName: 'Kone',
+    email: 'marie.kone@email.com',
+    phoneNumber: '+225 07 12 34 56 78',
+    photoUrl: 'https://i.pravatar.cc/150?u=marie.kone',
+    bio: 'Data Scientist passionnée avec 5 ans d\'expérience en Machine Learning et analyse de données. Spécialisée dans les modèles prédictifs pour le secteur financier.',
+    city: 'Abidjan',
+    country: 'Côte d\'Ivoire',
     promotion: 2019,
-    experience_annees: 5,
-    niveau_experience: 'senior',
-    competences: ['Python', 'Machine Learning', 'TensorFlow', 'SQL', 'AWS'],
-    secteur_activite: 'Finance',
-    entreprise_actuelle: 'DataTech CI',
-    linkedin_url: 'https://linkedin.com/in/marie-kone',
-    github_url: 'https://github.com/mariekone',
-    site_web: 'https://mariekone.dev',
-    email_visible: true,
-    telephone_visible: false,
-    derniere_mise_a_jour: '2024-01-15',
-    nombre_vues: 127
-  },
-  {
-    id: '2',
-    prenom: 'Jean',
-    nom: 'Kouassi',
-    photo_url: 'https://i.pravatar.cc/150?u=jean.kouassi',
-    titre: 'Developpeur Full Stack',
-    resume: 'Developpeur Full Stack specialise en Vue.js et Node.js. Experience en developpement d\'applications web performantes et scalables.',
-    ville: 'Abidjan',
-    pays: 'Cote d\'Ivoire',
-    disponibilite: 'disponible',
+    degree: 'Master 2 Data Science',
+    isOpenToMentoring: true,
+    skills: toSkills(['Python', 'Machine Learning', 'TensorFlow', 'SQL', 'AWS'], ['EXPERT', 'EXPERT', 'ADVANCED', 'ADVANCED', 'INTERMEDIATE']),
+    linkedinUrl: 'https://linkedin.com/in/marie-kone',
+    githubUrl: 'https://github.com/mariekone',
+    portfolioUrl: 'https://mariekone.dev',
+    updatedAt: '2024-01-15T09:00:00.000Z',
+    availability: 'JOB_SEEKING',
+    sector: 'Finance',
+    viewCount: 127,
+    isEmailVisible: true,
+    isPhoneVisible: false,
+  }),
+  buildProfile(2, {
+    ...BASE,
+    firstName: 'Jean',
+    lastName: 'Kouassi',
+    email: 'jean.kouassi@email.com',
+    phoneNumber: '+225 05 98 76 54 32',
+    photoUrl: 'https://i.pravatar.cc/150?u=jean.kouassi',
+    bio: 'Développeur Full Stack spécialisé en Vue.js et Node.js. Expérience en développement d\'applications web performantes et évolutives.',
+    city: 'Abidjan',
+    country: 'Côte d\'Ivoire',
     promotion: 2020,
-    experience_annees: 4,
-    niveau_experience: 'confirme',
-    competences: ['Vue.js', 'Node.js', 'TypeScript', 'PostgreSQL', 'Docker'],
-    secteur_activite: 'Tech',
-    linkedin_url: 'https://linkedin.com/in/jean-kouassi',
-    github_url: 'https://github.com/jeankouassi',
-    site_web: 'https://jeankouassi.dev',
-    email_visible: true,
-    telephone_visible: true,
-    derniere_mise_a_jour: '2024-01-18',
-    nombre_vues: 89
-  },
-  {
-    id: '3',
-    prenom: 'Aminata',
-    nom: 'Diallo',
-    photo_url: 'https://i.pravatar.cc/150?u=aminata.diallo',
-    titre: 'DevOps Engineer',
-    resume: 'Ingenieure DevOps certifiee AWS avec expertise en infrastructure cloud et automatisation. Passionnee par les pratiques CI/CD et la conteneurisation.',
-    ville: 'Dakar',
-    pays: 'Senegal',
-    disponibilite: 'en_poste',
+    degree: 'Master 2 Génie logiciel',
+    isOpenToMentoring: false,
+    skills: toSkills(['Vue.js', 'TypeScript', 'Node.js', 'PostgreSQL', 'Docker'], ['EXPERT', 'ADVANCED', 'ADVANCED', 'INTERMEDIATE', 'INTERMEDIATE']),
+    linkedinUrl: 'https://linkedin.com/in/jean-kouassi',
+    githubUrl: 'https://github.com/jeankouassi',
+    portfolioUrl: 'https://jeankouassi.dev',
+    updatedAt: '2024-01-18T09:00:00.000Z',
+    availability: 'AVAILABLE',
+    sector: 'Tech',
+    viewCount: 89,
+    isEmailVisible: true,
+    isPhoneVisible: true,
+  }),
+  buildProfile(3, {
+    ...BASE,
+    firstName: 'Aminata',
+    lastName: 'Diallo',
+    email: 'aminata.diallo@email.com',
+    phoneNumber: '+221 77 000 00 03',
+    photoUrl: 'https://i.pravatar.cc/150?u=aminata.diallo',
+    bio: 'Ingénieure DevOps certifiée AWS avec une expertise en infrastructure cloud et automatisation. Passionnée par les pratiques CI/CD et la conteneurisation.',
+    city: 'Dakar',
+    country: 'Sénégal',
     promotion: 2018,
-    experience_annees: 6,
-    niveau_experience: 'senior',
-    competences: ['AWS', 'Docker', 'Kubernetes', 'CI/CD', 'Python', 'Terraform'],
-    secteur_activite: 'Cloud Services',
-    entreprise_actuelle: 'CloudAfrica',
-    linkedin_url: 'https://linkedin.com/in/aminata-diallo',
-    email_visible: true,
-    telephone_visible: false,
-    derniere_mise_a_jour: '2024-01-10',
-    nombre_vues: 156
-  },
-  {
-    id: '4',
-    prenom: 'Paul',
-    nom: 'Mensah',
-    photo_url: 'https://i.pravatar.cc/150?u=paul.mensah',
-    titre: 'Lead Developer React',
-    resume: 'Lead Developer avec 7 ans d\'experience en developpement front-end. Expert React et TypeScript, j\'accompagne les equipes vers l\'excellence technique.',
-    ville: 'Abidjan',
-    pays: 'Cote d\'Ivoire',
-    disponibilite: 'en_recherche',
+    degree: 'Diplôme d\'ingénieur',
+    isOpenToMentoring: true,
+    skills: toSkills(['AWS', 'Docker', 'Kubernetes', 'CI/CD', 'Python', 'Terraform']),
+    linkedinUrl: 'https://linkedin.com/in/aminata-diallo',
+    updatedAt: '2024-01-10T09:00:00.000Z',
+    availability: 'EMPLOYED',
+    sector: 'Services cloud',
+    viewCount: 156,
+    isEmailVisible: true,
+    isPhoneVisible: false,
+  }),
+  buildProfile(4, {
+    ...BASE,
+    firstName: 'Paul',
+    lastName: 'Mensah',
+    email: 'paul.mensah@email.com',
+    phoneNumber: '+225 07 11 22 33 44',
+    photoUrl: 'https://i.pravatar.cc/150?u=paul.mensah',
+    bio: 'Lead Developer avec 7 ans d\'expérience en développement front-end. Expert React et TypeScript, j\'accompagne les équipes vers l\'excellence technique.',
+    city: 'Abidjan',
+    country: 'Côte d\'Ivoire',
     promotion: 2017,
-    experience_annees: 7,
-    niveau_experience: 'senior',
-    competences: ['React', 'TypeScript', 'Node.js', 'GraphQL', 'Agile'],
-    secteur_activite: 'E-commerce',
-    entreprise_actuelle: 'ShopTech',
-    linkedin_url: 'https://linkedin.com/in/paul-mensah',
-    github_url: 'https://github.com/paulmensah',
-    twitter_url: 'https://twitter.com/paulmensah_dev',
-    site_web: 'https://paulmensah.io',
-    email_visible: true,
-    telephone_visible: true,
-    derniere_mise_a_jour: '2024-01-12',
-    nombre_vues: 203
-  },
-  {
-    id: '5',
-    prenom: 'Fatou',
-    nom: 'Sylla',
-    photo_url: 'https://i.pravatar.cc/150?u=fatou.sylla',
-    titre: 'UX/UI Designer',
-    resume: 'Designer UX/UI creative avec une approche centree utilisateur. Experience en design d\'applications mobiles et web pour des startups tech africaines.',
-    ville: 'Dakar',
-    pays: 'Senegal',
-    disponibilite: 'disponible',
+    degree: 'Diplôme d\'ingénieur',
+    isOpenToMentoring: true,
+    skills: toSkills(['React', 'TypeScript', 'Node.js', 'GraphQL', 'Next.js'], ['EXPERT', 'EXPERT', 'ADVANCED', 'ADVANCED', 'ADVANCED']),
+    linkedinUrl: 'https://linkedin.com/in/paul-mensah',
+    githubUrl: 'https://github.com/paulmensah',
+    xUrl: 'https://x.com/paulmensah_dev',
+    portfolioUrl: 'https://paulmensah.io',
+    updatedAt: '2024-01-12T09:00:00.000Z',
+    availability: 'JOB_SEEKING',
+    sector: 'E-commerce',
+    viewCount: 203,
+    isEmailVisible: true,
+    isPhoneVisible: true,
+  }),
+  buildProfile(5, {
+    ...BASE,
+    firstName: 'Fatou',
+    lastName: 'Sylla',
+    email: 'fatou.sylla@email.com',
+    phoneNumber: '+221 77 000 00 05',
+    photoUrl: 'https://i.pravatar.cc/150?u=fatou.sylla',
+    bio: 'Designer UX/UI créative avec une approche centrée utilisateur. Expérience en design d\'applications mobiles et web pour des startups tech africaines.',
+    city: 'Dakar',
+    country: 'Sénégal',
     promotion: 2021,
-    experience_annees: 3,
-    niveau_experience: 'confirme',
-    competences: ['Figma', 'UI/UX', 'Adobe XD', 'Prototyping', 'User Research'],
-    secteur_activite: 'Design',
-    linkedin_url: 'https://linkedin.com/in/fatou-sylla',
-    email_visible: true,
-    telephone_visible: true,
-    derniere_mise_a_jour: '2024-01-20',
-    nombre_vues: 78
-  },
-  {
-    id: '6',
-    prenom: 'Yao',
-    nom: 'Kouame',
-    photo_url: 'https://i.pravatar.cc/150?u=yao.kouame',
-    titre: 'Backend Developer Java',
-    resume: 'Developpeur Backend specialise en Java et Spring Boot. Expertise en architectures microservices et systemes distribues.',
-    ville: 'Abidjan',
-    pays: 'Cote d\'Ivoire',
-    disponibilite: 'en_poste',
+    degree: 'Diplôme d\'ingénieur',
+    isOpenToMentoring: false,
+    skills: toSkills(['Figma', 'UI/UX', 'Adobe XD', 'Prototypage', 'Recherche utilisateur']),
+    linkedinUrl: 'https://linkedin.com/in/fatou-sylla',
+    updatedAt: '2024-01-20T09:00:00.000Z',
+    availability: 'AVAILABLE',
+    sector: 'Design',
+    viewCount: 78,
+    isEmailVisible: true,
+    isPhoneVisible: true,
+  }),
+  buildProfile(6, {
+    ...BASE,
+    firstName: 'Yao',
+    lastName: 'Kouame',
+    email: 'yao.kouame@email.com',
+    phoneNumber: '+225 07 00 00 00 06',
+    photoUrl: 'https://i.pravatar.cc/150?u=yao.kouame',
+    bio: 'Développeur Backend spécialisé en Java et Spring Boot. Expertise en architectures microservices et systèmes distribués.',
+    city: 'Abidjan',
+    country: 'Côte d\'Ivoire',
     promotion: 2019,
-    experience_annees: 5,
-    niveau_experience: 'senior',
-    competences: ['Java', 'Spring Boot', 'PostgreSQL', 'Kafka', 'Docker'],
-    secteur_activite: 'Banque',
-    entreprise_actuelle: 'AfriBank Tech',
-    linkedin_url: 'https://linkedin.com/in/yao-kouame',
-    email_visible: false,
-    telephone_visible: false,
-    derniere_mise_a_jour: '2024-01-08',
-    nombre_vues: 112
-  },
-  {
-    id: '7',
-    prenom: 'Aissatou',
-    nom: 'Ba',
-    photo_url: 'https://i.pravatar.cc/150?u=aissatou.ba',
-    titre: 'Mobile Developer',
-    resume: 'Developpeuse mobile passionnee, specialisee en React Native et Flutter. Creation d\'applications performantes pour iOS et Android.',
-    ville: 'Douala',
-    pays: 'Cameroun',
-    disponibilite: 'en_recherche',
+    degree: 'Diplôme d\'ingénieur',
+    isOpenToMentoring: false,
+    skills: toSkills(['Java', 'Spring Boot', 'PostgreSQL', 'Kafka', 'Docker']),
+    linkedinUrl: 'https://linkedin.com/in/yao-kouame',
+    updatedAt: '2024-01-08T09:00:00.000Z',
+    availability: 'EMPLOYED',
+    sector: 'Banque',
+    viewCount: 112,
+    isEmailVisible: false,
+    isPhoneVisible: false,
+  }),
+  buildProfile(7, {
+    ...BASE,
+    firstName: 'Aissatou',
+    lastName: 'Ba',
+    email: 'aissatou.ba@email.com',
+    phoneNumber: '+237 6 00 00 00 07',
+    photoUrl: 'https://i.pravatar.cc/150?u=aissatou.ba',
+    bio: 'Développeuse mobile passionnée, spécialisée en React Native et Flutter. Création d\'applications performantes pour iOS et Android.',
+    city: 'Douala',
+    country: 'Cameroun',
     promotion: 2020,
-    experience_annees: 4,
-    niveau_experience: 'confirme',
-    competences: ['React Native', 'Flutter', 'TypeScript', 'Firebase', 'Git'],
-    secteur_activite: 'Mobile',
-    linkedin_url: 'https://linkedin.com/in/aissatou-ba',
-    email_visible: true,
-    telephone_visible: false,
-    derniere_mise_a_jour: '2024-01-16',
-    nombre_vues: 95
-  },
-  {
-    id: '8',
-    prenom: 'Ibrahim',
-    nom: 'Traore',
-    photo_url: 'https://i.pravatar.cc/150?u=ibrahim.traore',
-    titre: 'Security Engineer',
-    resume: 'Ingenieur en cybersecurite avec certification CISSP. Expertise en audit de securite, tests d\'intrusion et conformite.',
-    ville: 'Abidjan',
-    pays: 'Cote d\'Ivoire',
-    disponibilite: 'en_poste',
+    degree: 'Diplôme d\'ingénieur',
+    isOpenToMentoring: false,
+    skills: toSkills(['React Native', 'Flutter', 'TypeScript', 'Firebase', 'Git']),
+    linkedinUrl: 'https://linkedin.com/in/aissatou-ba',
+    updatedAt: '2024-01-16T09:00:00.000Z',
+    availability: 'JOB_SEEKING',
+    sector: 'Mobile',
+    viewCount: 95,
+    isEmailVisible: true,
+    isPhoneVisible: false,
+  }),
+  buildProfile(8, {
+    ...BASE,
+    firstName: 'Ibrahim',
+    lastName: 'Traore',
+    email: 'ibrahim.traore@email.com',
+    phoneNumber: '+225 07 00 00 00 08',
+    photoUrl: 'https://i.pravatar.cc/150?u=ibrahim.traore',
+    bio: 'Ingénieur en cybersécurité certifié CISSP. Expertise en audit de sécurité, tests d\'intrusion et conformité.',
+    city: 'Abidjan',
+    country: 'Côte d\'Ivoire',
     promotion: 2016,
-    experience_annees: 8,
-    niveau_experience: 'senior',
-    competences: ['Cybersecurity', 'Pentesting', 'AWS', 'Python', 'SIEM'],
-    secteur_activite: 'Securite',
-    entreprise_actuelle: 'SecureIT Africa',
-    linkedin_url: 'https://linkedin.com/in/ibrahim-traore',
-    email_visible: true,
-    telephone_visible: false,
-    derniere_mise_a_jour: '2024-01-05',
-    nombre_vues: 167
-  },
-  {
-    id: '9',
-    prenom: 'Salimata',
-    nom: 'Coulibaly',
-    photo_url: 'https://i.pravatar.cc/150?u=salimata.coulibaly',
-    titre: 'Product Manager',
-    resume: 'Product Manager avec background technique. Experience en lancement de produits B2B SaaS et methodologies agiles.',
-    ville: 'Abidjan',
-    pays: 'Cote d\'Ivoire',
-    disponibilite: 'disponible',
+    degree: 'Diplôme d\'ingénieur',
+    isOpenToMentoring: true,
+    skills: toSkills(['Cybersécurité', 'Tests d\'intrusion', 'AWS', 'Python', 'SIEM']),
+    linkedinUrl: 'https://linkedin.com/in/ibrahim-traore',
+    updatedAt: '2024-01-05T09:00:00.000Z',
+    availability: 'EMPLOYED',
+    sector: 'Sécurité',
+    viewCount: 167,
+    isEmailVisible: true,
+    isPhoneVisible: false,
+  }),
+  buildProfile(9, {
+    ...BASE,
+    firstName: 'Salimata',
+    lastName: 'Coulibaly',
+    email: 'salimata.coulibaly@email.com',
+    phoneNumber: '+225 07 00 00 00 09',
+    photoUrl: 'https://i.pravatar.cc/150?u=salimata.coulibaly',
+    bio: 'Product Manager avec un parcours technique. Expérience en lancement de produits B2B SaaS et en méthodologies agiles.',
+    city: 'Abidjan',
+    country: 'Côte d\'Ivoire',
     promotion: 2018,
-    experience_annees: 6,
-    niveau_experience: 'senior',
-    competences: ['Product Management', 'Agile', 'Scrum', 'User Research', 'SQL'],
-    secteur_activite: 'SaaS',
-    linkedin_url: 'https://linkedin.com/in/salimata-coulibaly',
-    email_visible: true,
-    telephone_visible: true,
-    derniere_mise_a_jour: '2024-01-19',
-    nombre_vues: 134
-  },
-  {
-    id: '10',
-    prenom: 'Ousmane',
-    nom: 'Sow',
-    photo_url: 'https://i.pravatar.cc/150?u=ousmane.sow',
-    titre: 'Machine Learning Engineer',
-    resume: 'ML Engineer specialise en NLP et computer vision. Experience en deploiement de modeles en production a grande echelle.',
-    ville: 'Dakar',
-    pays: 'Senegal',
-    disponibilite: 'en_recherche',
+    degree: 'Diplôme d\'ingénieur',
+    isOpenToMentoring: true,
+    skills: toSkills(['Product Management', 'Agile', 'Scrum', 'Recherche utilisateur', 'SQL']),
+    linkedinUrl: 'https://linkedin.com/in/salimata-coulibaly',
+    updatedAt: '2024-01-19T09:00:00.000Z',
+    availability: 'AVAILABLE',
+    sector: 'SaaS',
+    viewCount: 134,
+    isEmailVisible: true,
+    isPhoneVisible: true,
+  }),
+  buildProfile(10, {
+    ...BASE,
+    firstName: 'Ousmane',
+    lastName: 'Sow',
+    email: 'ousmane.sow@email.com',
+    phoneNumber: '+221 77 000 00 10',
+    photoUrl: 'https://i.pravatar.cc/150?u=ousmane.sow',
+    bio: 'ML Engineer spécialisé en NLP et vision par ordinateur. Expérience en déploiement de modèles en production à grande échelle.',
+    city: 'Dakar',
+    country: 'Sénégal',
     promotion: 2019,
-    experience_annees: 5,
-    niveau_experience: 'senior',
-    competences: ['Python', 'TensorFlow', 'PyTorch', 'Deep Learning', 'AWS'],
-    secteur_activite: 'IA',
-    entreprise_actuelle: 'AI Labs Africa',
-    linkedin_url: 'https://linkedin.com/in/ousmane-sow',
-    email_visible: true,
-    telephone_visible: false,
-    derniere_mise_a_jour: '2024-01-14',
-    nombre_vues: 189
-  },
-  {
-    id: '11',
-    prenom: 'Kadiatou',
-    nom: 'Keita',
-    photo_url: 'https://i.pravatar.cc/150?u=kadiatou.keita',
-    titre: 'QA Engineer',
-    resume: 'Ingenieure QA avec expertise en automatisation des tests. Maitrise de Selenium, Cypress et tests de performance.',
-    ville: 'Lome',
-    pays: 'Togo',
-    disponibilite: 'disponible',
+    degree: 'Diplôme d\'ingénieur',
+    isOpenToMentoring: false,
+    skills: toSkills(['Python', 'TensorFlow', 'PyTorch', 'Deep Learning', 'AWS']),
+    linkedinUrl: 'https://linkedin.com/in/ousmane-sow',
+    updatedAt: '2024-01-14T09:00:00.000Z',
+    availability: 'JOB_SEEKING',
+    sector: 'Intelligence artificielle',
+    viewCount: 189,
+    isEmailVisible: true,
+    isPhoneVisible: false,
+  }),
+  buildProfile(11, {
+    ...BASE,
+    firstName: 'Kadiatou',
+    lastName: 'Keita',
+    email: 'kadiatou.keita@email.com',
+    phoneNumber: '+228 90 00 00 11',
+    photoUrl: 'https://i.pravatar.cc/150?u=kadiatou.keita',
+    bio: 'Ingénieure QA avec une expertise en automatisation des tests. Maîtrise de Selenium, Cypress et des tests de performance.',
+    city: 'Lomé',
+    country: 'Togo',
     promotion: 2021,
-    experience_annees: 3,
-    niveau_experience: 'confirme',
-    competences: ['Selenium', 'Cypress', 'JavaScript', 'CI/CD', 'Agile'],
-    secteur_activite: 'QA',
-    linkedin_url: 'https://linkedin.com/in/kadiatou-keita',
-    email_visible: true,
-    telephone_visible: true,
-    derniere_mise_a_jour: '2024-01-17',
-    nombre_vues: 62
-  },
-  {
-    id: '12',
-    prenom: 'Mamadou',
-    nom: 'Diop',
-    photo_url: 'https://i.pravatar.cc/150?u=mamadou.diop',
-    titre: 'Cloud Architect',
-    resume: 'Architecte Cloud certifie multi-cloud (AWS, Azure, GCP). Design de solutions cloud-native pour entreprises en croissance.',
-    ville: 'Abidjan',
-    pays: 'Cote d\'Ivoire',
-    disponibilite: 'en_poste',
+    degree: 'Diplôme d\'ingénieur',
+    isOpenToMentoring: false,
+    skills: toSkills(['Selenium', 'Cypress', 'JavaScript', 'CI/CD', 'Agile']),
+    linkedinUrl: 'https://linkedin.com/in/kadiatou-keita',
+    updatedAt: '2024-01-17T09:00:00.000Z',
+    availability: 'AVAILABLE',
+    sector: 'Qualité logicielle',
+    viewCount: 62,
+    isEmailVisible: true,
+    isPhoneVisible: true,
+  }),
+  buildProfile(12, {
+    ...BASE,
+    firstName: 'Mamadou',
+    lastName: 'Diop',
+    email: 'mamadou.diop@email.com',
+    phoneNumber: '+225 07 00 00 00 12',
+    photoUrl: 'https://i.pravatar.cc/150?u=mamadou.diop',
+    bio: 'Architecte cloud certifié multi-cloud (AWS, Azure, GCP). Conception de solutions cloud-native pour des entreprises en croissance.',
+    city: 'Abidjan',
+    country: 'Côte d\'Ivoire',
     promotion: 2015,
-    experience_annees: 9,
-    niveau_experience: 'expert',
-    competences: ['AWS', 'Azure', 'GCP', 'Kubernetes', 'Terraform', 'Architecture'],
-    secteur_activite: 'Cloud',
-    entreprise_actuelle: 'MultiCloud Solutions',
-    linkedin_url: 'https://linkedin.com/in/mamadou-diop',
-    email_visible: true,
-    telephone_visible: false,
-    derniere_mise_a_jour: '2024-01-11',
-    nombre_vues: 245
-  },
-  {
-    id: '13',
-    prenom: 'Adama',
-    nom: 'Toure',
-    photo_url: 'https://i.pravatar.cc/150?u=adama.toure',
-    titre: 'Frontend Developer',
-    resume: 'Developpeur Frontend passione par les interfaces utilisateur modernes. Expertise Vue.js et animations CSS.',
-    ville: 'Ouagadougou',
-    pays: 'Burkina Faso',
-    disponibilite: 'en_recherche',
+    degree: 'Diplôme d\'ingénieur',
+    isOpenToMentoring: true,
+    skills: toSkills(['AWS', 'Azure', 'GCP', 'Kubernetes', 'Terraform', 'Architecture']),
+    linkedinUrl: 'https://linkedin.com/in/mamadou-diop',
+    updatedAt: '2024-01-11T09:00:00.000Z',
+    availability: 'EMPLOYED',
+    sector: 'Cloud',
+    viewCount: 245,
+    isEmailVisible: true,
+    isPhoneVisible: false,
+  }),
+  buildProfile(13, {
+    ...BASE,
+    firstName: 'Adama',
+    lastName: 'Toure',
+    email: 'adama.toure@email.com',
+    phoneNumber: '+226 70 00 00 13',
+    photoUrl: 'https://i.pravatar.cc/150?u=adama.toure',
+    bio: 'Développeur Frontend passionné par les interfaces utilisateur modernes. Expertise Vue.js et animations CSS.',
+    city: 'Ouagadougou',
+    country: 'Burkina Faso',
     promotion: 2022,
-    experience_annees: 2,
-    niveau_experience: 'junior',
-    competences: ['Vue.js', 'JavaScript', 'CSS', 'Tailwind', 'Git'],
-    secteur_activite: 'Web',
-    linkedin_url: 'https://linkedin.com/in/adama-toure',
-    email_visible: true,
-    telephone_visible: true,
-    derniere_mise_a_jour: '2024-01-21',
-    nombre_vues: 45
-  },
-  {
-    id: '14',
-    prenom: 'Nadia',
-    nom: 'Ouedraogo',
-    photo_url: 'https://i.pravatar.cc/150?u=nadia.ouedraogo',
-    titre: 'Data Engineer',
-    resume: 'Data Engineer specialisee en pipelines de donnees et ETL. Experience avec Spark, Airflow et architectures data lake.',
-    ville: 'Abidjan',
-    pays: 'Cote d\'Ivoire',
-    disponibilite: 'en_poste',
+    degree: 'Diplôme d\'ingénieur',
+    isOpenToMentoring: false,
+    skills: toSkills(['Vue.js', 'JavaScript', 'CSS', 'Tailwind CSS', 'Git']),
+    linkedinUrl: 'https://linkedin.com/in/adama-toure',
+    updatedAt: '2024-01-21T09:00:00.000Z',
+    availability: 'JOB_SEEKING',
+    sector: 'Web',
+    viewCount: 45,
+    isEmailVisible: true,
+    isPhoneVisible: true,
+  }),
+  buildProfile(14, {
+    ...BASE,
+    firstName: 'Nadia',
+    lastName: 'Ouedraogo',
+    email: 'nadia.ouedraogo@email.com',
+    phoneNumber: '+225 07 00 00 00 14',
+    photoUrl: 'https://i.pravatar.cc/150?u=nadia.ouedraogo',
+    bio: 'Data Engineer spécialisée en pipelines de données et ETL. Expérience avec Spark, Airflow et les architectures data lake.',
+    city: 'Abidjan',
+    country: 'Côte d\'Ivoire',
     promotion: 2018,
-    experience_annees: 6,
-    niveau_experience: 'senior',
-    competences: ['Python', 'Spark', 'Airflow', 'SQL', 'AWS', 'Kafka'],
-    secteur_activite: 'Data',
-    entreprise_actuelle: 'DataFlow CI',
-    linkedin_url: 'https://linkedin.com/in/nadia-ouedraogo',
-    email_visible: true,
-    telephone_visible: false,
-    derniere_mise_a_jour: '2024-01-09',
-    nombre_vues: 98
-  },
-  {
-    id: '15',
-    prenom: 'Sekou',
-    nom: 'Camara',
-    photo_url: 'https://i.pravatar.cc/150?u=sekou.camara',
-    titre: 'PHP Developer',
-    resume: 'Developpeur PHP/Laravel avec experience en e-commerce. Creation de solutions web robustes et performantes.',
-    ville: 'Conakry',
-    pays: 'Guinee',
-    disponibilite: 'disponible',
+    degree: 'Diplôme d\'ingénieur',
+    isOpenToMentoring: true,
+    skills: toSkills(['Python', 'Spark', 'Airflow', 'SQL', 'AWS', 'Kafka']),
+    linkedinUrl: 'https://linkedin.com/in/nadia-ouedraogo',
+    updatedAt: '2024-01-09T09:00:00.000Z',
+    availability: 'EMPLOYED',
+    sector: 'Data',
+    viewCount: 98,
+    isEmailVisible: true,
+    isPhoneVisible: false,
+  }),
+  buildProfile(15, {
+    ...BASE,
+    firstName: 'Sekou',
+    lastName: 'Camara',
+    email: 'sekou.camara@email.com',
+    phoneNumber: '+224 620 00 00 15',
+    photoUrl: 'https://i.pravatar.cc/150?u=sekou.camara',
+    bio: 'Développeur PHP/Laravel avec une expérience en e-commerce. Création de solutions web robustes et performantes.',
+    city: 'Conakry',
+    country: 'Guinée',
     promotion: 2020,
-    experience_annees: 4,
-    niveau_experience: 'confirme',
-    competences: ['PHP', 'Laravel', 'MySQL', 'Vue.js', 'Docker'],
-    secteur_activite: 'E-commerce',
-    linkedin_url: 'https://linkedin.com/in/sekou-camara',
-    email_visible: true,
-    telephone_visible: true,
-    derniere_mise_a_jour: '2024-01-13',
-    nombre_vues: 56
-  },
-  {
-    id: '16',
-    prenom: 'Mariam',
-    nom: 'Sangare',
-    photo_url: 'https://i.pravatar.cc/150?u=mariam.sangare',
-    titre: 'Scrum Master',
-    resume: 'Scrum Master certifiee avec experience en transformation agile. Accompagnement d\'equipes vers l\'excellence operationnelle.',
-    ville: 'Bamako',
-    pays: 'Mali',
-    disponibilite: 'en_recherche',
+    degree: 'Diplôme d\'ingénieur',
+    isOpenToMentoring: false,
+    skills: toSkills(['PHP', 'Laravel', 'MySQL', 'Vue.js', 'Docker']),
+    linkedinUrl: 'https://linkedin.com/in/sekou-camara',
+    updatedAt: '2024-01-13T09:00:00.000Z',
+    availability: 'AVAILABLE',
+    sector: 'E-commerce',
+    viewCount: 56,
+    isEmailVisible: true,
+    isPhoneVisible: true,
+  }),
+  buildProfile(16, {
+    ...BASE,
+    firstName: 'Mariam',
+    lastName: 'Sangare',
+    email: 'mariam.sangare@email.com',
+    phoneNumber: '+223 70 00 00 16',
+    photoUrl: 'https://i.pravatar.cc/150?u=mariam.sangare',
+    bio: 'Scrum Master certifiée avec une expérience en transformation agile. Accompagnement des équipes vers l\'excellence opérationnelle.',
+    city: 'Bamako',
+    country: 'Mali',
     promotion: 2017,
-    experience_annees: 7,
-    niveau_experience: 'senior',
-    competences: ['Scrum', 'Agile', 'Jira', 'Confluence', 'Coaching'],
-    secteur_activite: 'Management',
-    linkedin_url: 'https://linkedin.com/in/mariam-sangare',
-    email_visible: true,
-    telephone_visible: false,
-    derniere_mise_a_jour: '2024-01-06',
-    nombre_vues: 87
-  }
+    degree: 'Diplôme d\'ingénieur',
+    isOpenToMentoring: true,
+    skills: toSkills(['Scrum', 'Agile', 'Jira', 'Confluence', 'Coaching']),
+    linkedinUrl: 'https://linkedin.com/in/mariam-sangare',
+    updatedAt: '2024-01-06T09:00:00.000Z',
+    availability: 'JOB_SEEKING',
+    sector: 'Management',
+    viewCount: 87,
+    isEmailVisible: true,
+    isPhoneVisible: false,
+  }),
 ]
 
-// Fonction pour obtenir un profil par ID
-export const getProfilById = (id: string): ProfilIT | undefined => {
-  return profilsITList.find(profil => profil.id === id)
+// ─── Valeurs dérivées (non stockées) ───────────────────────────────────────────
+
+/** Titre affiché : poste actuel, sinon dernier poste occupé, sinon diplôme. */
+export const getItProfileTitle = (profile: ItProfile): string => {
+  const current = getCurrentJob(profile.experiences)
+  if (current) return current.position
+  const latest = [...profile.experiences].sort((a, b) => b.startDate.localeCompare(a.startDate))[0]
+  return latest?.position ?? profile.degree ?? ''
 }
 
-// Fonction pour filtrer les profils
-export interface ProfilFilters {
+/** Entreprise de l'expérience en cours, s'il y en a une. */
+export const getItProfileCurrentCompany = (profile: ItProfile): string | undefined =>
+  getCurrentJob(profile.experiences)?.companyName
+
+/** Années d'expérience cumulées. */
+export const getItProfileYears = (profile: ItProfile): number => getYearsOfExperience(profile.experiences)
+
+/** Niveau d'expérience dérivé des années (seuils alignés sur `experienceLevelConfig` des offres). */
+export const getItProfileLevel = (profile: ItProfile): ExperienceLevel => {
+  const years = getItProfileYears(profile)
+  if (years < 2) return 'JUNIOR'
+  if (years < 5) return 'INTERMEDIATE'
+  if (years < 8) return 'SENIOR'
+  return 'EXPERT'
+}
+
+// ─── Accès et filtres ──────────────────────────────────────────────────────────
+
+/** Équivalent de GET /alumnis/:id. */
+export const getItProfileById = (id: string): ItProfile | undefined => itProfiles.find(p => p.id === id)
+
+/**
+ * Filtres de la liste.
+ * - Première partie : paramètres de GET /alumnis. Le backend attend `promotionId` et `countryId` ;
+ *   le mock filtre sur l'année et le nom (seules valeurs exposées par `AlumniDto`).
+ * - Seconde partie : filtrage côté client, sans équivalent backend.
+ */
+export interface ItProfileFilters {
+  // ── GET /alumnis ──
+  /** Backend : recherche dans firstName, lastName, bio et city. */
   search?: string
-  competences?: string[]
-  disponibilite?: Disponibilite | 'all'
-  niveauExperience?: NiveauExperience | 'all'
-  promotionMin?: number
-  promotionMax?: number
-  ville?: string | 'all'
+  promotion?: number | null
+  country?: string | null
+  isOpenToMentoring?: boolean | null
+  // ── Côté client (hors backend) ──
+  /** Le mock cherche aussi dans le titre dérivé et les compétences. */
+  skills?: string[]
+  availability?: AvailabilityStatus | null
+  experienceLevel?: ExperienceLevel | null
 }
 
-export const filterProfils = (filters: ProfilFilters): ProfilIT[] => {
-  let result = [...profilsITList]
+export const filterItProfiles = (filters: ItProfileFilters): ItProfile[] => {
+  let result = [...itProfiles]
 
-  // Search filter
   if (filters.search) {
-    const searchLower = filters.search.toLowerCase()
+    const query = filters.search.toLowerCase()
     result = result.filter(p =>
-      p.prenom.toLowerCase().includes(searchLower) ||
-      p.nom.toLowerCase().includes(searchLower) ||
-      p.titre.toLowerCase().includes(searchLower) ||
-      p.competences.some(c => c.toLowerCase().includes(searchLower))
+      [p.firstName, p.lastName, p.bio, p.city, getItProfileTitle(p), ...(p.skills ?? []).map(s => s.name)]
+        .some(value => value?.toLowerCase().includes(query))
     )
   }
-
-  // Competences filter
-  if (filters.competences && filters.competences.length > 0) {
-    result = result.filter(p =>
-      filters.competences!.some(c => p.competences.includes(c))
-    )
+  if (filters.promotion) {
+    result = result.filter(p => p.promotion === filters.promotion)
   }
-
-  // Disponibilite filter
-  if (filters.disponibilite && filters.disponibilite !== 'all') {
-    result = result.filter(p => p.disponibilite === filters.disponibilite)
+  if (filters.country) {
+    result = result.filter(p => p.country === filters.country)
   }
-
-  // Niveau experience filter
-  if (filters.niveauExperience && filters.niveauExperience !== 'all') {
-    result = result.filter(p => p.niveau_experience === filters.niveauExperience)
+  if (filters.isOpenToMentoring != null) {
+    result = result.filter(p => p.isOpenToMentoring === filters.isOpenToMentoring)
   }
-
-  // Promotion filter
-  if (filters.promotionMin) {
-    result = result.filter(p => p.promotion >= filters.promotionMin!)
+  if (filters.skills && filters.skills.length > 0) {
+    const wanted = filters.skills
+    result = result.filter(p => (p.skills ?? []).some(s => wanted.includes(s.name)))
   }
-  if (filters.promotionMax) {
-    result = result.filter(p => p.promotion <= filters.promotionMax!)
+  if (filters.availability) {
+    result = result.filter(p => p.availability === filters.availability)
   }
-
-  // Ville filter
-  if (filters.ville && filters.ville !== 'all') {
-    result = result.filter(p => p.ville === filters.ville)
+  if (filters.experienceLevel) {
+    result = result.filter(p => getItProfileLevel(p) === filters.experienceLevel)
   }
 
   return result
 }
 
-// Statistiques globales
-export const profilsStats = {
-  total: profilsITList.length,
-  disponibles: profilsITList.filter(p => p.disponibilite === 'disponible').length,
-  enRecherche: profilsITList.filter(p => p.disponibilite === 'en_recherche').length,
-  enPoste: profilsITList.filter(p => p.disponibilite === 'en_poste').length
-}
+// ─── Listes pour les filtres et statistiques ───────────────────────────────────
 
-// Liste des promotions uniques
-export const promotionsDisponibles = [...new Set(profilsITList.map(p => p.promotion))].sort((a, b) => b - a)
+/** Compétences proposées dans le filtre (équivalent du catalogue GET /skills). */
+export const itProfileSkillNames: string[] = itProfileSkillCatalog.map(s => s.name).sort((a, b) => a.localeCompare(b, 'fr'))
+
+/** Pays présents (équivalent de GET /countries). */
+export const itProfileCountries: string[] = [...new Set(itProfiles.map(p => p.country).filter((c): c is string => Boolean(c)))]
+  .sort((a, b) => a.localeCompare(b, 'fr'))
+
+/** Promotions présentes (équivalent de GET /promotions). */
+export const itProfilePromotions: number[] = [...new Set(itProfiles.map(p => p.promotion).filter((y): y is number => y != null))]
+  .sort((a, b) => b - a)
+
+export const itProfileStats = {
+  total: itProfiles.length,
+  available: itProfiles.filter(p => p.availability === 'AVAILABLE').length,
+  jobSeeking: itProfiles.filter(p => p.availability === 'JOB_SEEKING').length,
+  employed: itProfiles.filter(p => p.availability === 'EMPLOYED').length,
+}

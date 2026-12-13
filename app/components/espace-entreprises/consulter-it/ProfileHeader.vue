@@ -1,10 +1,17 @@
 <script setup lang="ts">
-import type { ProfilIT } from '~/data/espace-entreprises/profils-it'
-import { disponibiliteConfig, niveauExperienceConfig } from '~/data/espace-entreprises/profils-it'
+import type { ItProfile } from '~/data/espace-entreprises/profils-it'
+import { getItProfileLevel, getItProfileTitle, getItProfileYears } from '~/data/espace-entreprises/profils-it'
+import { availabilityConfig } from '~/utils/labels'
+import { experienceLevelConfig } from '~/utils/job-labels'
 
 const props = defineProps<{
-  profil: ProfilIT
+  profile: ItProfile
 }>()
+
+const fullName = computed(() => `${props.profile.firstName} ${props.profile.lastName}`)
+const location = computed(() => [props.profile.city, props.profile.country].filter(Boolean).join(', '))
+const availability = computed(() => availabilityConfig[props.profile.availability])
+const level = computed(() => experienceLevelConfig[getItProfileLevel(props.profile)])
 
 const emit = defineEmits<{
   (e: 'contact'): void
@@ -17,8 +24,8 @@ const emit = defineEmits<{
     <div class="flex flex-col md:flex-row items-center md:items-start gap-6">
       <!-- Photo -->
       <img
-        :src="profil.photo_url"
-        :alt="`${profil.prenom} ${profil.nom}`"
+        :src="profile.photoUrl"
+        :alt="fullName"
         class="w-32 h-32 rounded-full object-cover border-4 border-white/30 shadow-lg"
       />
 
@@ -26,7 +33,7 @@ const emit = defineEmits<{
       <div class="flex-1 text-center md:text-left">
         <div class="flex flex-col md:flex-row md:items-center gap-2 md:gap-4 mb-2">
           <h1 class="text-2xl md:text-3xl font-bold font-brand">
-            {{ profil.prenom }} {{ profil.nom }}
+            {{ fullName }}
           </h1>
           <span
             :class="[
@@ -34,32 +41,32 @@ const emit = defineEmits<{
               'bg-white/20 text-white'
             ]"
           >
-            <font-awesome-icon :icon="disponibiliteConfig[profil.disponibilite].icon" class="text-xs" />
-            {{ disponibiliteConfig[profil.disponibilite].label }}
+            <font-awesome-icon :icon="availability.icon" class="text-xs" />
+            {{ availability.label }}
           </span>
         </div>
 
         <p class="text-xl text-white/90 mb-4">
-          {{ profil.titre }}
+          {{ getItProfileTitle(profile) }}
         </p>
 
         <!-- Meta info -->
         <div class="flex flex-wrap items-center justify-center md:justify-start gap-4 text-sm text-white/80">
           <span class="flex items-center gap-1.5">
             <font-awesome-icon icon="fa-solid fa-map-marker-alt" />
-            {{ profil.ville }}, {{ profil.pays }}
+            {{ location }}
           </span>
           <span class="flex items-center gap-1.5">
             <font-awesome-icon icon="fa-solid fa-graduation-cap" />
-            Promotion {{ profil.promotion }}
+            Promotion {{ profile.promotion }}
           </span>
           <span class="flex items-center gap-1.5">
             <font-awesome-icon icon="fa-solid fa-briefcase" />
-            {{ profil.experience_annees }} ans d'experience
+            {{ getItProfileYears(profile) }} ans d'expérience
           </span>
           <span class="flex items-center gap-1.5">
             <font-awesome-icon icon="fa-solid fa-layer-group" />
-            {{ niveauExperienceConfig[profil.niveau_experience].label.split(' ')[0] }}
+            {{ level.label }}
           </span>
         </div>
       </div>
@@ -80,11 +87,11 @@ const emit = defineEmits<{
           @click="emit('download-cv')"
         >
           <font-awesome-icon icon="fa-solid fa-file-pdf" />
-          Telecharger CV
+          Télécharger CV
         </button>
         <a
-          v-if="profil.linkedin_url"
-          :href="profil.linkedin_url"
+          v-if="profile.linkedinUrl"
+          :href="profile.linkedinUrl"
           target="_blank"
           class="px-6 py-3 bg-white/20 hover:bg-white/30 text-white border border-white/30 rounded-xl font-medium font-brand transition-colors flex items-center justify-center gap-2"
         >

@@ -1,34 +1,23 @@
 <script setup lang="ts">
-import type { Experience } from '~/data/espace-entreprises/profils-it-details'
+import type { ItWorkExperience } from '~/data/espace-entreprises/profils-it-details'
+import { contractTypeConfig } from '~/utils/labels'
+import { formatDuration, formatMonthYear } from '~/utils/profile'
 
 const props = defineProps<{
-  experiences: Experience[]
+  experiences: ItWorkExperience[]
 }>()
 
-const formatDate = (dateStr: string) => {
-  const [year, month] = dateStr.split('-')
-  const months = ['Jan', 'Fev', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Aout', 'Sep', 'Oct', 'Nov', 'Dec']
-  return `${months[parseInt(month) - 1]} ${year}`
-}
-
-const calculateDuration = (dateDebut: string, dateFin?: string) => {
-  const start = new Date(dateDebut)
-  const end = dateFin ? new Date(dateFin) : new Date()
-  const months = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth())
-  const years = Math.floor(months / 12)
-  const remainingMonths = months % 12
-
-  if (years === 0) return `${remainingMonths} mois`
-  if (remainingMonths === 0) return `${years} an${years > 1 ? 's' : ''}`
-  return `${years} an${years > 1 ? 's' : ''} ${remainingMonths} mois`
-}
+// La plus récente en premier (comme GET /work-experiences/alumni/:id)
+const sortedExperiences = computed(() =>
+  [...props.experiences].sort((a, b) => b.startDate.localeCompare(a.startDate))
+)
 </script>
 
 <template>
   <div class="bg-white dark:bg-repae-gray-800 rounded-xl border border-gray-200 dark:border-repae-gray-700 p-6">
     <h2 class="text-lg font-semibold font-brand text-repae-gray-900 dark:text-white mb-6 flex items-center gap-2">
       <font-awesome-icon icon="fa-solid fa-briefcase" class="text-emerald-500" />
-      Experiences professionnelles
+      Expériences professionnelles
     </h2>
 
     <div class="relative">
@@ -38,7 +27,7 @@ const calculateDuration = (dateDebut: string, dateFin?: string) => {
       <!-- Experiences -->
       <div class="space-y-8">
         <div
-          v-for="(exp, index) in experiences"
+          v-for="(exp, index) in sortedExperiences"
           :key="exp.id"
           class="relative pl-10"
         >
@@ -55,44 +44,45 @@ const calculateDuration = (dateDebut: string, dateFin?: string) => {
             <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-2 mb-3">
               <div>
                 <h3 class="font-semibold font-brand text-repae-gray-900 dark:text-white">
-                  {{ exp.poste }}
+                  {{ exp.position }}
                 </h3>
                 <p class="text-emerald-600 dark:text-emerald-400 font-medium">
-                  {{ exp.entreprise }}
+                  {{ exp.companyName }}
+                  <span class="ml-1 text-xs font-normal text-repae-gray-500 dark:text-repae-gray-400">· {{ contractTypeConfig[exp.contractType].label }}</span>
                 </p>
               </div>
               <div class="text-right">
                 <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400">
-                  {{ formatDate(exp.date_debut) }} - {{ exp.date_fin ? formatDate(exp.date_fin) : 'Present' }}
+                  {{ formatMonthYear(exp.startDate) }} - {{ exp.endDate ? formatMonthYear(exp.endDate) : 'Présent' }}
                 </p>
                 <p class="text-xs text-repae-gray-400">
-                  {{ calculateDuration(exp.date_debut, exp.date_fin) }}
+                  {{ formatDuration(exp.startDate, exp.endDate) }}
                 </p>
               </div>
             </div>
 
-            <p class="text-sm text-repae-gray-500 dark:text-repae-gray-400 mb-2">
+            <p v-if="exp.location" class="text-sm text-repae-gray-500 dark:text-repae-gray-400 mb-2">
               <font-awesome-icon icon="fa-solid fa-map-marker-alt" class="mr-1" />
-              {{ exp.ville }}, {{ exp.pays }}
+              {{ exp.location }}
             </p>
 
-            <p class="text-sm text-repae-gray-600 dark:text-repae-gray-300 mb-4">
+            <p v-if="exp.description" class="text-sm text-repae-gray-600 dark:text-repae-gray-300 mb-4">
               {{ exp.description }}
             </p>
 
-            <!-- Realisations -->
-            <div v-if="exp.realisations.length > 0">
+            <!-- Réalisations (hors backend) -->
+            <div v-if="exp.achievements?.length">
               <p class="text-xs font-medium text-repae-gray-500 dark:text-repae-gray-400 mb-2">
-                Realisations cles :
+                Réalisations clés :
               </p>
               <ul class="space-y-1.5">
                 <li
-                  v-for="(realisation, i) in exp.realisations"
+                  v-for="(achievement, i) in exp.achievements"
                   :key="i"
                   class="flex items-start gap-2 text-sm text-repae-gray-600 dark:text-repae-gray-300"
                 >
                   <font-awesome-icon icon="fa-solid fa-check" class="text-emerald-500 mt-1 text-xs" />
-                  {{ realisation }}
+                  {{ achievement }}
                 </li>
               </ul>
             </div>
